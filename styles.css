@@ -328,3 +328,26 @@ a.iconbtn { text-decoration: none; }
 .welcome p { margin: 0; line-height: 1.8; font-size: 14px; }
 .welcome-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 13.5px; line-height: 1.7; background: var(--surface-2); border-radius: 12px; padding: 10px 12px; }
 #tb-actions { display: flex; gap: 8px; align-items: center; }
+
+/* ---------- v0.9: الفكرة، المساحات، الأهداف ---------- */
+.demo-banner { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--fun-soft); border-radius: 12px; padding: 8px 12px; margin-bottom: 12px; font-size: 13px; }
+.guide p { margin: 6px 0; line-height: 1.8; font-size: 14px; }
+.guide ul { margin: 6px 0; padding-inline-start: 20px; display: grid; gap: 6px; font-size: 13.5px; line-height: 1.7; }
+.guide .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
+.guide .two div { background: var(--surface-2); border-radius: 12px; padding: 10px; display: grid; gap: 4px; font-size: 13px; }
+.guide .sums li b { display: block; }
+.guide .row { margin-top: 8px; }
+.spaces { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+.space-box { border: 1.5px solid var(--border); border-radius: 12px; padding: 10px; display: grid; gap: 6px; align-content: start; }
+.space-box.on { border-color: var(--accent); background: var(--accent-soft); }
+.add-section { margin-top: 16px; background: var(--surface-2); border-radius: 12px; padding: 12px; display: grid; gap: 10px; }
+.add-section h3 { margin: 0; }
+label.inline { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
+label.inline select { width: auto; padding: 5px 8px; }
+.goal-box { display: grid; gap: 8px; }
+.goal { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; font-size: 12.5px; margin-top: 4px; }
+.goal .track { height: 8px; background: var(--surface); border-radius: 999px; overflow: hidden; }
+.goal .track i { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
+.goal .track i.mid { background: var(--warn); }
+.goal .track i.low { background: var(--danger); }
+#bottomnav button { font-size: 11px; }
