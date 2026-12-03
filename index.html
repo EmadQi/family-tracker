@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>سجل العائلة</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div id="app">
+    <header id="topbar">
+      <div>
+        <h1 id="tb-title">سجل العائلة</h1>
+        <div class="sub">سجل العائلة</div>
+      </div>
+      <div class="spacer"></div>
+      <div id="tb-actions"></div>
+    </header>
+    <main id="view"></main>
+    <nav id="bottomnav">
+      <button data-tab="entry"><span class="em">📅</span>اليوم</button>
+      <button data-tab="summary"><span class="em">📊</span>الملخص</button>
+      <button data-tab="share"><span class="em">📤</span>المشاركة</button>
+      <button data-tab="settings"><span class="em">⚙️</span>الإعدادات</button>
+    </nav>
+  </div>
+  <div id="modal"></div>
+  <div id="toast" class="toast" hidden></div>
+  <script src="analytics.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
