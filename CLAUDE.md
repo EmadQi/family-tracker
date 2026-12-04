@@ -43,4 +43,14 @@ Plain HTML/CSS/JS, no libraries, no build step, no package.json.
 2. Replace the `WHATS_NEW` list in `app.js` with this version's changes, written for
    testers in the app's dialect (it shows once per version to returning users).
 3. Add a row to «سجل النسخ» and update «النسخة الحالية» in `README.md`.
-4. Commit and push to `main`; GitHub Pages deploys it.
+4. Commit and push to `main`; GitHub Pages deploys it (only after the owner
+   approves, see below).
+
+## Never publish to testers without approval
+`main` is what testers see, so nothing reaches it until the owner says so.
+- Work on a side branch (e.g. `claude/<short-name>`), commit there and push that
+  branch. Never commit to or push `main`, and never merge into it, on your own.
+- When the work is done, tell the owner what changed and how to check it. Offer to
+  open a Pull Request so they can see the changed lines.
+- Merge into `main` only after the owner gives a clear command such as «ادمجه في main».
+  An earlier approval for other work does not carry over to this one.
