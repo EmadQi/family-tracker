@@ -7,7 +7,7 @@
 'use strict';
 
 const STORE_KEY = 'family-tracker-v1';
-const APP_VERSION = 'v0.9';
+const APP_VERSION = 'v0.9.1';
 // مساحتان منفصلتان تمامًا: بياناتك الشخصية، والعائلة التجريبية (لتجربة الملخصات بدون ما تختلط ببياناتك)
 const DEMO_KEY = 'family-tracker-demo';
 const SPACE_KEY = 'family-tracker-space';
@@ -63,6 +63,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const $ = (sel) => document.querySelector(sel);
 const clock = (min) => `${pad(Math.floor(min / 60) % 24)}:${pad(Math.round(min) % 60)}`;
 const dur = (min) => { const h = Math.floor(min / 60), m = Math.round(min % 60); return `${h} س${m ? ` ${m} د` : ''}`; };
+const daysWord = (n) => (n === 1 ? 'يوم' : n === 2 ? 'يومين' : n >= 3 && n <= 10 ? `${n} أيام` : `${n} يوم`); // صيغة عربية صحيحة
 const digital = (min) => `${Math.floor(min / 60)}:${pad(Math.round(min % 60))}`;
 const clock12 = (hhmm) => { const [h, m] = hhmm.split(':').map(Number); return `${((h + 11) % 12) + 1}:${pad(m)} ${h < 12 ? 'ص' : 'م'}`; };
 const iconOf = (opt) => { const f = String(opt).split(' ')[0]; return /\p{Extended_Pictographic}/u.test(f) ? f : ''; };
@@ -616,7 +617,11 @@ function viewSummary() {
 function illnessSummary(scope, single, from, to) {
   const idx = Analytics.sickDaysByMember(db);
   const all = (m) => idx.get(m.id) || [];
-  const totalDays = scope.reduce((n, m) => n + Analytics.filterRange(all(m), from, to).length, 0);
+  const totalDays = scope.reduce((n, m) => n + Analytics.filterRange(all(m), from, to).length, 0); // مجموع أيام كل الأفراد
+  // أيام التقويم اللي فيها أحد مريض: 3 أفراد مرضوا نفس اليوم = يوم واحد
+  const daysOf = (f, t) => { const set = new Set(); scope.forEach((m) => Analytics.filterRange(all(m), f, t).forEach((d) => set.add(d))); return set.size; };
+  const calDays = daysOf(from, to);
+  const sickMembers = scope.filter((m) => Analytics.filterRange(all(m), from, to).length);
   const periods = scope
     .flatMap((m) => Analytics.periodsInRange(all(m), from, to, ui.gap).map((p) => ({ ...p, member: m })))
     .sort((a, b) => b.start.localeCompare(a.start));
@@ -628,9 +633,10 @@ function illnessSummary(scope, single, from, to) {
 
   let kpi4;
   if (ui.mode === 'month') {
-    const prev = totalIn(shiftMonth(ui.month, -1));
-    const diff = totalDays - prev;
-    kpi4 = `<b class="text">${diff === 0 ? 'بدون تغيير' : diff > 0 ? `${diff} أكثر` : `${-diff} أقل`}</b><span>مقارنة بالشهر السابق (${prev} يوم)</span>`;
+    const pm = shiftMonth(ui.month, -1);
+    const prev = daysOf(pm + '-01', monthEnd(pm));
+    const diff = calDays - prev;
+    kpi4 = `<b class="text">${diff === 0 ? 'بدون تغيير' : diff > 0 ? `${diff} أكثر` : `${-diff} أقل`}</b><span>مقارنة بالشهر السابق (${prev ? daysWord(prev) : 'ولا يوم'})</span>`;
   } else {
     kpi4 = `<b class="text">${top[0] ? showMonth(top[0].month) : '—'}</b><span>أكثر شهر مرضًا</span>`;
   }
@@ -638,9 +644,13 @@ function illnessSummary(scope, single, from, to) {
 
   return `
   <div class="kpis">
-    <div class="kpi"><b>${totalDays}</b><span>يوم مرض</span></div>
-    <div class="kpi"><b>${periods.length}</b><span>فترة مرض</span></div>
-    <div class="kpi"><b>${longest}</b><span>أطول فترة (يوم)</span></div>
+    ${single ? `
+    <div class="kpi"><b>${calDays}</b><span>يوم مرض</span></div>
+    <div class="kpi"><b>${periods.length}</b><span>حالة مرض</span></div>
+    <div class="kpi"><b>${longest}</b><span>أطول حالة (يوم)</span></div>` : `
+    <div class="kpi"><b>${calDays}</b><span>يوم فيه مرض</span>${totalDays !== calDays ? `<small>مجموع ${daysWord(totalDays)} لكل الأفراد</small>` : ''}</div>
+    <div class="kpi"><b>${sickMembers.length}</b><span>${sickMembers.length === 1 ? 'فرد مرض' : 'أفراد مرضوا'}</span>${sickMembers.length ? `<small>${esc(sickMembers.map((m) => m.name).join('، '))}</small>` : ''}</div>
+    <div class="kpi"><b>${periods.length}</b><span>حالات مرض</span>${periods.length ? `<small>كل فرد حالة · أطولها ${daysWord(longest)}</small>` : ''}</div>`}
     <div class="kpi">${kpi4}</div>
   </div>
   <p class="hint explain">🤒 <b>يوم المرض</b> = يوم سُجّل فيه للفرد أي عنصر عليه «علامة مرض»: ${indicators.map((i) => esc(i.name)).join('، ') || 'لا يوجد'}. الأدوية والفيتامينات لا تُحتسب.</p>
@@ -672,7 +682,7 @@ function illnessSummary(scope, single, from, to) {
   </section>
 
   <section class="card">
-    <h2>فترات المرض</h2>
+    <h2>حالات المرض</h2>
     ${periodsHtml(periods, !single)}
   </section>
 
@@ -862,12 +872,12 @@ function compareHtml(idx, from, to) {
   return `<div class="cmp">${cmp.map((c) => `<div class="cmp-row">
     <span class="who">${avatar(c.member, 'sm')}${esc(c.member.name)}</span>
     <span class="track"><span class="fill" style="width:${(c.sickDays / max) * 100}%;background:${colorOf(c.member.id)}"></span></span>
-    <span class="nums"><b>${c.sickDays}</b> يوم · ${c.periods} فترة${c.longest ? ` · أطولها ${c.longest}` : ''}</span>
+    <span class="nums"><b>${c.sickDays}</b> يوم · ${c.periods} حالة${c.longest ? ` · أطولها ${c.longest}` : ''}</span>
   </div>`).join('')}</div>`;
 }
 
 function periodsHtml(periods, showMember) {
-  if (!periods.length) return '<p class="empty">لا توجد فترات مرض في هذه الفترة.</p>';
+  if (!periods.length) return '<p class="empty">لا توجد حالات مرض في هذه الفترة.</p>';
   const reasons = buildReasonIdx();
   const why = (p) => {
     const s = new Set();

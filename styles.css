@@ -351,3 +351,6 @@ label.inline select { width: auto; padding: 5px 8px; }
 .goal .track i.mid { background: var(--warn); }
 .goal .track i.low { background: var(--danger); }
 #bottomnav button { font-size: 11px; }
+.kpi small { display: block; margin-top: 4px; font-size: 11.5px; color: var(--muted); line-height: 1.5; }
+/* آيفون يكبّر الصفحة تلقائيًا إذا خط الحقل أصغر من 16px — نخليه 16px على الجوالات */
+@media (max-width: 700px), (pointer: coarse) { input, select, textarea { font-size: 16px; } }
