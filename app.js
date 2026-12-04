@@ -379,6 +379,27 @@ function testerCard() {
   </details>`;
 }
 
+/* تنبيه «الجديد في التحديث»: يظهر مرة وحدة لكل نسخة، للي استخدم التطبيق قبل (مو أول مرة) */
+const SEEN_VERSION_KEY = 'family-tracker-seen-version';
+const WHATS_NEW = [
+  ['🤒', 'ملخص المرض للعائلة صار يحسب الأيام صح: لو 3 أفراد مرضوا في نفس اليوم = <b>يوم واحد</b>، وتحته المجموع ومين مرض. شكرًا لصاحب الملاحظة 🙏'],
+  ['📱', 'في الآيفون، ما عاد الشاشة تكبر لحالها لما تكتب في خانة.'],
+  ['💡', 'تبويب جديد <b>«الفكرة»</b> يشرح كيف تبني أقسامك وعناصرك بنفسك.'],
+  ['🎯', 'حدد <b>هدف</b> لأي عنصر (مثل رياضة 3 أيام بالأسبوع)، والملخص يحسب كم مرة حققته.'],
+  ['🗂️', '<b>العائلة التجريبية صارت منفصلة</b> عن بياناتك. لو كنت حمّلتها قبل، نقلناها لمساحتها وتلقاها في الإعدادات.'],
+];
+function openWhatsNew() {
+  modal(`<div class="dialog welcome" role="dialog" aria-label="الجديد في التحديث">
+    <div class="welcome-ic">🆕</div>
+    <h2>الجديد في التحديث ${APP_VERSION}</h2>
+    <ul class="welcome-list">${WHATS_NEW.map(([ic, t]) => `<li>${ic} ${t}</li>`).join('')}</ul>
+    <div class="actions">
+      <button class="btn ghost" data-action="whatsnew-guide">شوف تبويب الفكرة</button>
+      <button class="btn" data-action="close-modal-btn">تمام</button>
+    </div>
+  </div>`);
+}
+
 /** شاشة الترحيب: تظهر أول مرة فقط، وتنفتح مرة ثانية من الإعدادات. */
 function openWelcome() {
   modal(`<div class="dialog welcome" role="dialog" aria-label="أهلاً بك">
@@ -1044,6 +1065,7 @@ function viewSettings() {
     <div class="row" style="margin-top:8px">
       <a class="btn" href="${esc(feedbackUrl())}" target="_blank" rel="noopener">💬 أرسل ملاحظة</a>
       <button class="btn ghost" data-action="open-welcome">شاشة الترحيب</button>
+      <button class="btn ghost" data-action="open-whatsnew">🆕 الجديد في التحديث</button>
     </div>
   </section>
 
@@ -1499,6 +1521,9 @@ document.addEventListener('click', (ev) => {
     case 'toggle-tester': ui.testerOpen = !el.parentElement.open; break; // نترك المتصفح يفتح/يقفل البطاقة
     case 'open-welcome': openWelcome(); break;
     case 'welcome-start': closeModal(); break;
+    case 'close-modal-btn': closeModal(); break;
+    case 'whatsnew-guide': closeModal(); ui.tab = 'guide'; render(); toTop(); break;
+    case 'open-whatsnew': openWhatsNew(); break;
     case 'welcome-sample': closeModal(); loadSample(); break;
     case 'add-option': openAddOption(id); break;
     case 'open-goal': openGoal(id); break;
@@ -1656,6 +1681,9 @@ document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') closeMod
   const st = testerState();
   if (!st.started) st.started = today();
   const first = !st.seen; st.seen = true; saveTester(st);
+  let seenVersion = null;
+  try { seenVersion = localStorage.getItem(SEEN_VERSION_KEY); localStorage.setItem(SEEN_VERSION_KEY, APP_VERSION); } catch (e) { /* تجاهل */ }
   render();
   if (first) openWelcome();
+  else if (seenVersion !== APP_VERSION) openWhatsNew();
 })();
