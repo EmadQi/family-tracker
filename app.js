@@ -1758,6 +1758,18 @@ document.addEventListener('change', (ev) => {
 
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') closeModal(); });
 
+/* لو نزلت نسخة أحدث، نعيد فتح الصفحة على رابط جديد (?v=) عشان المتصفح ما يستخدم الملفات القديمة المحفوظة عنده */
+function checkForUpdate() {
+  fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => {
+    const v = j && typeof j.version === 'string' ? j.version : null;
+    if (!v || v === APP_VERSION) return;
+    try { if (sessionStorage.getItem('family-tracker-reloaded') === v) return; sessionStorage.setItem('family-tracker-reloaded', v); } catch (e) { /* تجاهل */ }
+    location.replace(`${location.pathname}?v=${encodeURIComponent(v.replace(/^v/, ''))}${location.hash}`);
+  }).catch(() => { /* بدون نت: نكمل بالنسخة الحالية */ });
+}
+checkForUpdate();
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkForUpdate(); });
+
 // أول فتح: نبدأ عدّاد أيام التجربة ونعرض شاشة الترحيب مرة وحدة
 (() => {
   const st = testerState();
