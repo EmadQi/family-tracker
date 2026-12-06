@@ -7,7 +7,7 @@
 'use strict';
 
 const STORE_KEY = 'family-tracker-v1';
-const APP_VERSION = 'v0.9.2';
+const APP_VERSION = 'v0.9.3';
 // مساحتان منفصلتان تمامًا: بياناتك الشخصية، والعائلة التجريبية (لتجربة الملخصات بدون ما تختلط ببياناتك)
 const DEMO_KEY = 'family-tracker-demo';
 const SPACE_KEY = 'family-tracker-space';
@@ -223,6 +223,7 @@ function sanitize(d) {
       id: i.id, sectionId: i.sectionId, name: cleanStr(i.name, 80) || 'عنصر', type: i.type,
       options: (i.type === 'select' || i.type === 'multi') && Array.isArray(i.options) ? [...new Set(i.options.map((o) => cleanStr(o, 60)).filter(Boolean))].slice(0, 50) : [],
       sickIndicator: !!i.sickIndicator, goal: cleanGoal(i), isDefault: false,
+      ...(memberIds.has(i.memberId) && sections.some((x) => x.id === i.sectionId && x.scope !== 'family' && !x.memberId) ? { memberId: i.memberId } : {}),
     }))]).map((i) => {
     const b = baseItem.get(i.id);
     return b ? { ...i, type: b.type, sectionId: b.sectionId, isDefault: true, options: [...new Set([...b.options, ...i.options])] } : i;
@@ -292,6 +293,9 @@ const familySections = () => db.sections.filter((s) => s.scope === 'family');
 const memberSections = () => db.sections.filter((s) => s.scope !== 'family');
 /** هل القسم يظهر لهذا الفرد؟ (القسم الخاص بفرد يظهر له بس) */
 const sectionFor = (s, memberId) => !s.memberId || s.memberId === memberId;
+/** هل العنصر يظهر لهذا الفرد؟ (العنصر الخاص بفرد يظهر له بس) */
+const itemFor = (it, memberId) => !it.memberId || it.memberId === memberId;
+const itemScopeLabel = (it) => (it.memberId && member(it.memberId) ? `👤 خاص بـ ${member(it.memberId).name}` : '');
 const scopeLabel = (s) => (s.scope === 'family' ? '🏠 مشترك للعائلة' : s.memberId && member(s.memberId) ? `👤 خاص بـ ${member(s.memberId).name}` : '👤 لكل الأفراد');
 /** الأهداف للفعاليات والهوايات فقط: عناصر الأقسام اللي تظهر في ملخص الفعاليات والهوايات */
 const sectionCanGoal = (s) => s?.summary === 'fun';
@@ -390,18 +394,43 @@ function testerCard() {
 /* تنبيه «الجديد في التحديث»: يظهر مرة وحدة لكل نسخة، للي استخدم التطبيق قبل (مو أول مرة) */
 const SEEN_VERSION_KEY = 'family-tracker-seen-version';
 const WHATS_NEW = [
-  ['🗂️', 'لما تضيف <b>قسم جديد</b> تختار لمين: لكل الأفراد، مرة للعائلة كلها، أو <b>لفرد معيّن</b> (مثل دراسة ولد واحد).'],
-  ['🎯', '<b>الأهداف</b> صارت للفعاليات والهوايات: أي قسم يظهر في ملخص الفعاليات والهوايات تقدر تحط لعناصره هدف.'],
-  ['👨‍👩‍👧', 'أول ما تفتح التطبيق تضيف نفسك، وبعدها تضيف باقي أفراد عائلتك من ⚙️ الإعدادات.'],
+  ['🧩', 'لما تضيف <b>عنصر جديد</b> تختار لمين: مرة للعائلة كلها، لكل الأفراد، أو <b>لفرد واحد بس</b> (مثل بيانو لسارة).'],
+  ['🗂️', 'ونفس الشي للأقسام الجديدة: لكل الأفراد، للعائلة كلها، أو لفرد معيّن.'],
+  ['💡', '<b>نصيحة جديدة</b> تطلع لك أعلى صفحة «اليوم» كل ما تفتح التطبيق.'],
 ];
-/* نصيحة التحديث: نصيحة وحدة تنزل مع كل تحديث، بالترتيب */
-const WHATS_NEW_TIP = '📲 <b>أضف التطبيق للشاشة الرئيسية:</b> في الآيفون، من زر المشاركة في Safari اختر «إضافة إلى الشاشة الرئيسية». كذا يفتح مثل التطبيق، وبياناتك تكون بأمان أكثر.';
+/* نصايح المختبرين: كل ما يفتح الصفحة أو يحدّثها تطلع النصيحة اللي بعدها، وبعد الأخيرة ترجع للأولى (لوب) */
+const TIP_KEY = 'family-tracker-tip';
+const TIPS = [
+  '📲 <b>أضف التطبيق للشاشة الرئيسية:</b> في الآيفون، من زر المشاركة في Safari اختر «إضافة إلى الشاشة الرئيسية». كذا يفتح مثل التطبيق، وبياناتك تكون بأمان أكثر.',
+  '🕶️ <b>لا تستخدم التصفح الخفي:</b> في التصفح الخفي (Private) تنمسح بياناتك أول ما تقفل النافذة.',
+  '🌐 <b>خلك على نفس المتصفح:</b> بياناتك محفوظة في المتصفح اللي سجلت فيه بس. لو فتحت الرابط من متصفح أو جهاز ثاني ما بتلقاها، إلا إذا نقلتها بالتصدير والاستيراد.',
+  '⏱️ <b>سجّل أول بأول:</b> دقيقة وحدة آخر اليوم تكفي، والملخص يطلع أدق كل ما سجلت يوميًا.',
+  '＋ <b>القوائم تتغير على كيفك:</b> ما لقيت الهواية أو الفعالية اللي تبيها؟ اضغط «＋ إضافة» وأضفها للقائمة.',
+  '🎯 <b>حط هدف للفعاليات والهوايات:</b> مثلًا رياضة 3 أيام بالأسبوع، والملخص يحسب لك كم مرة حققته.',
+  '🗂️ <b>سوّ قسمك الخاص:</b> من الإعدادات أضف قسم يهمك، مثل القراءة أو القرآن أو الرياضة، واختر لمين ونوع ملخصه.',
+  '📊 <b>قارن الأوقات:</b> في الملخص اختر فرد واحد، وبدّل بين شهري وسنوي عشان تشوف الأنماط.',
+  '😴 <b>سجّل النوم من – إلى:</b> التطبيق يحسب المدة بنفسه، وتشوف النتيجة في «النوم واليوميات».',
+  '🧪 <b>العائلة التجريبية منفصلة عن بياناتك:</b> جرّب فيها براحتك، وامسحها من الإعدادات إذا ما تحتاجها.',
+  '💬 <b>رأيك يفرق:</b> أي شي يضايقك أو فكرة تخطر لك، اضغط 💬 فوق. أغلب التحديثات طلعت من ملاحظاتكم 🙏',
+];
+/** رقم نصيحة هذي الزيارة: نزيده مرة وحدة مع كل فتح للصفحة */
+const tipIndex = (() => {
+  try {
+    const last = Number(localStorage.getItem(TIP_KEY));
+    const i = Number.isInteger(last) && localStorage.getItem(TIP_KEY) !== null ? (last + 1) % TIPS.length : 0;
+    localStorage.setItem(TIP_KEY, String(i)); return i;
+  } catch (e) { return Math.floor(Math.random() * TIPS.length); }
+})();
+function tipCard() {
+  if (ui.tipHidden) return '';
+  return `<div class="tip-card"><div><b>💡 نصيحة</b> <span class="hint">${tipIndex + 1} من ${TIPS.length}</span><p>${TIPS[tipIndex]}</p></div>
+    <button class="iconbtn sm" data-action="hide-tip" title="إخفاء" aria-label="إخفاء النصيحة">✕</button></div>`;
+}
 function openWhatsNew() {
   modal(`<div class="dialog welcome" role="dialog" aria-label="الجديد في التحديث">
     <div class="welcome-ic">🆕</div>
     <h2>الجديد في التحديث ${APP_VERSION}</h2>
     <ul class="welcome-list">${WHATS_NEW.map(([ic, t]) => `<li>${ic} ${t}</li>`).join('')}</ul>
-    <div class="explain-box"><p>💡 <b>نصيحة التحديث</b></p><p>${WHATS_NEW_TIP}</p></div>
     <div class="actions">
       <button class="btn ghost" data-action="whatsnew-guide">شوف تبويب الفكرة</button>
       <button class="btn" data-action="close-modal-btn">تمام</button>
@@ -434,7 +463,7 @@ const keepScroll = (fn) => { const y = $('#view').scrollTop; fn(); $('#view').sc
 /* --- التسجيل اليومي --- */
 function viewEntry() {
   if (!db.members.length) {
-    return `${testerCard()}<div class="emptystate"><div class="em">👨‍👩‍👧‍👦</div><h2>ابدأ بإضافة نفسك</h2><p>اكتب اسمك وابدأ. بعدها تقدر تضيف باقي أفراد عائلتك من ⚙️ الإعدادات، وتسجّل فعاليات العائلة وهوايات وصحة ونوم كل فرد.</p></div>
+    return `${testerCard()}${tipCard()}<div class="emptystate"><div class="em">👨‍👩‍👧‍👦</div><h2>ابدأ بإضافة نفسك</h2><p>اكتب اسمك وابدأ. بعدها تقدر تضيف باقي أفراد عائلتك من ⚙️ الإعدادات، وتسجّل فعاليات العائلة وهوايات وصحة ونوم كل فرد.</p></div>
     <div class="card">
       <form class="row" data-form="add-member">
         <label>اسمك <input name="name" required placeholder="اكتب اسمك"></label>
@@ -449,13 +478,13 @@ function viewEntry() {
   const isToday = d >= today();
   const sick = Analytics.sickDays(db, m.id, d, d).length > 0;
   const secCard = (s, owner) => {
-    const items = itemsOf(s.id);
+    const items = itemsOf(s.id).filter((it) => owner === FAMILY || itemFor(it, owner));
     return `<div class="sec-card">
       <div class="sec-head"><span>${esc(s.name)}</span><button type="button" class="btn ghost sm" data-action="open-add-item" data-section="${esc(s.id)}">+ عنصر</button></div>
       <div class="sec-body">${items.length ? items.map((it) => fieldHtml(it, entryFor(owner, d, it.id)?.value)).join('') : '<p class="empty">لا توجد عناصر بعد.</p>'}</div>
     </div>`;
   };
-  return `${testerCard()}
+  return `${testerCard()}${tipCard()}
   <div class="daynav">
     <button class="iconbtn" data-action="day-step" data-dir="-1" title="اليوم السابق" aria-label="اليوم السابق">▶</button>
     <div class="daynav-mid">
@@ -858,7 +887,7 @@ function activitiesHtml(sections, scope, from, to, skip = new Set()) {
   };
   return sections.filter(Boolean).map((sec) => {
     if (sec.memberId && !owners.includes(sec.memberId)) return '';
-    const items = itemsOf(sec.id).filter((i) => !skip.has(i.id));
+    const items = itemsOf(sec.id).filter((i) => !skip.has(i.id) && (!i.memberId || owners.includes(i.memberId)));
     if (!items.length) return '';
     return `<section class="card"><h2>${esc(sec.name)}${sec.scope === 'family' || sec.memberId ? ` <span class="badge muted">${esc(scopeLabel(sec))}</span>` : ''}</h2><div class="acts">${items.map(cell).join('')}</div></section>`;
   }).join('');
@@ -1057,6 +1086,7 @@ function viewSettings() {
         ${itemsOf(s.id).map((it) => `<div class="list-row">
           <input type="text" value="${esc(it.name)}" data-rename="item" data-id="${esc(it.id)}">
           <span class="badge muted">${TYPES[it.type]}${it.options.length ? ': ' + esc(it.options.join('، ')) : ''}</span>
+          ${itemScopeLabel(it) ? `<span class="badge muted">${esc(itemScopeLabel(it))}</span>` : ''}
           ${s.scope === 'family' ? '' : `<div class="switches"><label class="switch"><input type="checkbox" data-flag="sickIndicator" data-id="${esc(it.id)}" ${it.sickIndicator ? 'checked' : ''}><span class="track"></span>🤒 علامة مرض</label></div>`}
           ${!canGoal(it) ? '' : `<button class="btn ghost small" data-action="open-goal" data-id="${esc(it.id)}">🎯 ${it.goal ? esc(goalText(it)) : 'حدد هدف'}</button>`}
           ${it.isDefault ? '' : `<button class="btn danger small" data-action="del-item" data-id="${esc(it.id)}">حذف</button>`}
@@ -1170,17 +1200,31 @@ function goalHtml(it, owners, from, to) {
     <div class="hint">تحقق ${p.hit} من ${p.total} ${p.unit}</div>`;
 }
 
+/** «لمين؟» للعنصر: family = مرة للعائلة كلها، member = لكل الأفراد، m:<id> = لفرد واحد بس */
+const scopeOptionsHtml = (sel) => `<option value="member" ${sel === 'member' ? 'selected' : ''}>👤 لكل الأفراد</option>
+  <option value="family" ${sel === 'family' ? 'selected' : ''}>🏠 مرة للعائلة كلها</option>
+  ${db.members.length ? `<optgroup label="فرد معيّن">${db.members.map((m) => `<option value="m:${esc(m.id)}" ${sel === `m:${m.id}` ? 'selected' : ''}>👤 ${esc(m.name)} بس</option>`).join('')}</optgroup>` : ''}`;
+/** الأقسام اللي تناسب الاختيار: العائلة ← أقسام العائلة، الكل ← الأقسام العامة للأفراد، فرد ← أقسام الأفراد العامة + أقسامه الخاصة */
+const sectionsForScope = (sc) => db.sections.filter((s) => (sc === 'family' ? s.scope === 'family'
+  : sc === 'member' ? s.scope !== 'family' && !s.memberId
+  : s.scope !== 'family' && sectionFor(s, sc.slice(2))));
+function newItemSectionsHtml(sc, sel) {
+  return sectionsForScope(sc).map((s) => `<option value="${esc(s.id)}" ${s.id === sel ? 'selected' : ''}>${esc(s.name)}${s.memberId ? ` — ${esc(scopeLabel(s))}` : ''}</option>`).join('');
+}
 function openAddItem(sectionId) {
   const sel = sectionId || memberSections()[0]?.id;
+  const s0 = section(sel);
+  const sc = s0?.scope === 'family' ? 'family' : s0?.memberId ? `m:${s0.memberId}` : 'member';
   modal(`<form class="dialog" data-form="add-item" role="dialog" aria-label="إضافة عنصر جديد">
     <h2>إضافة عنصر جديد</h2>
     <label>اسم العنصر <input name="name" required placeholder="مثال: الواجبات المدرسية"></label>
-    <label>القسم <select name="sectionId" id="newItemSection">${db.sections.map((s) => `<option value="${esc(s.id)}" ${s.id === sel ? 'selected' : ''}>${esc(s.name)} — ${esc(scopeLabel(s))}</option>`).join('')}</select></label>
+    <label>لمين؟ <select name="scope" id="newItemScope">${scopeOptionsHtml(sc)}</select></label>
+    <label>القسم <select name="sectionId" id="newItemSection">${newItemSectionsHtml(sc, sel)}</select></label>
     <label>نوع القيمة <select name="type" id="newItemType">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
     <label id="optionsWrap" hidden>الخيارات (كل خيار في سطر — يمكن بدء الخيار بأيقونة) <textarea name="options" rows="4" placeholder="⚽ كرة قدم&#10;📚 قراءة&#10;🎨 رسم"></textarea></label>
     ${goalFieldsHtml('multi', null)}
     <p class="hint" id="noGoalHint">🎯 الأهداف للفعاليات والهوايات بس: أقسام ملخص ${SUMMARIES.fun}.</p>
-    <div class="option-box">
+    <div class="option-box" id="sickBox">
       <label class="switch"><input type="checkbox" name="sickIndicator"><span class="track"></span>🤒 علامة مرض</label>
       <p class="hint">فعّلها فقط إذا كان وجود قيمة في هذا العنصر يعني أن الفرد مريض ذلك اليوم (مثل: الأعراض). لا تفعّلها للأدوية أو الفيتامينات.</p>
     </div>
@@ -1196,6 +1240,7 @@ function syncNewItemGoal() {
   $('[data-goalbox]').hidden = !k;
   document.querySelectorAll('[data-goal]').forEach((el) => { el.hidden = el.dataset.goal !== k; });
   $('#noGoalHint').hidden = fun || !goalKindOf(type);
+  $('#sickBox').hidden = $('#newItemScope').value === 'family'; // علامة المرض للأفراد بس
 }
 
 function openAddOption(itemId) {
@@ -1550,6 +1595,7 @@ document.addEventListener('click', (ev) => {
     case 'close-modal-btn': closeModal(); break;
     case 'whatsnew-guide': closeModal(); ui.tab = 'guide'; render(); toTop(); break;
     case 'open-whatsnew': openWhatsNew(); break;
+    case 'hide-tip': ui.tipHidden = true; keepScroll(render); break;
     case 'welcome-sample': closeModal(); loadSample(); break;
     case 'add-option': openAddOption(id); break;
     case 'open-goal': openGoal(id); break;
@@ -1603,6 +1649,7 @@ document.addEventListener('click', (ev) => {
       if (confirm(`حذف "${m.name}" وكل سجلاته؟`)) {
         db.members = db.members.filter((x) => x.id !== id); db.entries = db.entries.filter((e) => e.memberId !== id);
         db.sections.forEach((s) => { if (s.memberId === id) delete s.memberId; }); // أقسامه الخاصة ترجع لكل الأفراد
+        db.items.forEach((i) => { if (i.memberId === id) delete i.memberId; }); // وعناصره الخاصة كذلك
         save(); render();
       }
       break;
@@ -1659,7 +1706,11 @@ document.addEventListener('submit', (ev) => {
     const type = f.get('type');
     const options = type === 'select' || type === 'multi' ? String(f.get('options') || '').split('\n').map((s) => s.trim()).filter(Boolean) : [];
     if ((type === 'select' || type === 'multi') && !options.length) { toast('أضف خيارًا واحدًا على الأقل'); return; }
-    db.items.push({ id: uid(), sectionId: f.get('sectionId'), name, type, options, sickIndicator: f.get('sickIndicator') === 'on', goal: sectionCanGoal(section(f.get('sectionId'))) ? readGoal(f, type) : null, isDefault: false });
+    const sc = String(f.get('scope') || 'member');
+    const sec = sectionsForScope(sc.startsWith('m:') && member(sc.slice(2)) ? sc : sc === 'family' ? 'family' : 'member').find((x) => x.id === f.get('sectionId'));
+    if (!sec) { toast('اختر القسم'); return; }
+    const only = sc.startsWith('m:') && !sec.memberId ? sc.slice(2) : null; // في قسم خاص بفرد، العنصر أصلاً له بس
+    db.items.push({ id: uid(), sectionId: sec.id, name, type, options, sickIndicator: sec.scope !== 'family' && f.get('sickIndicator') === 'on', goal: sectionCanGoal(sec) ? readGoal(f, type) : null, isDefault: false, ...(only ? { memberId: only } : {}) });
     save(); closeModal(); render(); toast(`تمت إضافة "${name}"`);
   }
 });
@@ -1690,6 +1741,7 @@ document.addEventListener('change', (ev) => {
     syncNewItemGoal();
   }
   else if (t.id === 'newItemSection') syncNewItemGoal();
+  else if (t.id === 'newItemScope') { $('#newItemSection').innerHTML = newItemSectionsHtml(t.value, $('#newItemSection').value); syncNewItemGoal(); }
   else if (t.dataset.secsum) {
     const sec = section(t.dataset.secsum); sec.summary = t.value; save();
     toast(`«${sec.name}» صار يظهر في ملخص ${SUMMARIES[t.value]}`);
