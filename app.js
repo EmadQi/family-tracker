@@ -7,7 +7,7 @@
 'use strict';
 
 const STORE_KEY = 'family-tracker-v1';
-const APP_VERSION = 'v0.9.5';
+const APP_VERSION = 'v0.9.6';
 // مساحتان منفصلتان تمامًا: بياناتك الشخصية، والعائلة التجريبية (لتجربة الملخصات بدون ما تختلط ببياناتك)
 const DEMO_KEY = 'family-tracker-demo';
 const SPACE_KEY = 'family-tracker-space';
@@ -432,8 +432,8 @@ function testerCard() {
 /* تنبيه «الجديد في التحديث»: يظهر مرة وحدة لكل نسخة، للي استخدم التطبيق قبل (مو أول مرة) */
 const SEEN_VERSION_KEY = 'family-tracker-seen-version';
 const WHATS_NEW = [
-  ['📲', '<b>أيقونة التطبيق:</b> صار له أيقونة واسم، ولو أضفته للشاشة الرئيسية يفتح مثل أي تطبيق.'],
-  ['🍎', 'في الآيفون: التطبيق اللي تضيفه للشاشة الرئيسية له تخزين منفصل عن Safari، فصدّر بياناتك من Safari أول واستوردها داخله.'],
+  ['🌙', '<b>الوضع الليلي:</b> صار فيه زر 🌙 فوق يقلب التطبيق ليلي، و ☀️ يرجعه نهاري، والتطبيق يتذكر اختيارك. جرّبه من الزر تحت.'],
+  ['🌓', 'وتقدر تختار من الإعدادات في «المظهر»: حسب الجهاز، نهاري، أو ليلي.'],
 ];
 /* نصايح المختبرين: كل ما يفتح الصفحة أو يحدّثها تطلع النصيحة اللي بعدها، وبعد الأخيرة ترجع للأولى (لوب) */
 const TIP_KEY = 'family-tracker-tip';
@@ -468,6 +468,7 @@ function openWhatsNew() {
     <div class="welcome-ic">🆕</div>
     <h2>الجديد في التحديث ${APP_VERSION}</h2>
     <ul class="welcome-list">${WHATS_NEW.map(([ic, t]) => `<li>${ic} ${t}</li>`).join('')}</ul>
+    <button class="btn ghost block" data-action="whatsnew-theme">${effectiveTheme() === 'dark' ? '☀️ رجّعه نهاري' : '🌙 جرّب الوضع الليلي'}</button>
     <div class="actions">
       <button class="btn ghost" data-action="whatsnew-guide">شوف تبويب الفكرة</button>
       <button class="btn" data-action="close-modal-btn">تمام</button>
@@ -1639,6 +1640,7 @@ document.addEventListener('click', (ev) => {
     case 'open-welcome': openWelcome(); break;
     case 'welcome-start': closeModal(); break;
     case 'close-modal-btn': closeModal(); break;
+    case 'whatsnew-theme': toggleTheme(); keepScroll(render); openWhatsNew(); break;
     case 'whatsnew-guide': closeModal(); ui.tab = 'guide'; render(); toTop(); break;
     case 'open-whatsnew': openWhatsNew(); break;
     case 'toggle-theme': toggleTheme(); keepScroll(render); break;
