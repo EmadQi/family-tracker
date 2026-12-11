@@ -7,7 +7,7 @@
 'use strict';
 
 const STORE_KEY = 'family-tracker-v1';
-const APP_VERSION = 'v0.9.3';
+const APP_VERSION = 'v0.9.4';
 // مساحتان منفصلتان تمامًا: بياناتك الشخصية، والعائلة التجريبية (لتجربة الملخصات بدون ما تختلط ببياناتك)
 const DEMO_KEY = 'family-tracker-demo';
 const SPACE_KEY = 'family-tracker-space';
@@ -340,6 +340,37 @@ const ui = {
   showAllEvents: false,
 };
 
+/* ---------- الوضع النهاري والليلي ---------- */
+// الافتراضي «حسب الجهاز». لو اختار المستخدم نهاري أو ليلي نحفظ اختياره في المتصفح.
+// الألوان نفسها في styles.css (:root و [data-theme="dark"])، وindex.html يطبّق الاختيار المحفوظ قبل الرسم.
+const THEME_KEY = 'family-tracker-theme';
+const THEMES = [['auto', '📱 حسب الجهاز'], ['light', '☀️ نهاري'], ['dark', '🌙 ليلي']];
+const darkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+let themePref = (() => { try { const t = localStorage.getItem(THEME_KEY); return t === 'light' || t === 'dark' ? t : 'auto'; } catch (e) { return 'auto'; } })();
+const deviceTheme = () => (darkQuery && darkQuery.matches ? 'dark' : 'light');
+const effectiveTheme = () => (themePref === 'auto' ? deviceTheme() : themePref);
+function applyTheme() {
+  const root = document.documentElement;
+  if (themePref === 'auto') delete root.dataset.theme; else root.dataset.theme = themePref;
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.content = getComputedStyle(root).getPropertyValue('--surface').trim() || '#FFFFFF';
+}
+function setTheme(t) {
+  themePref = t === 'light' || t === 'dark' ? t : 'auto';
+  try { if (themePref === 'auto') localStorage.removeItem(THEME_KEY); else localStorage.setItem(THEME_KEY, themePref); } catch (e) { /* تجاهل */ }
+  applyTheme();
+}
+/** زر الشريط العلوي: يقلب للوضع الثاني. لو صار نفس وضع الجهاز يرجع «حسب الجهاز». */
+function toggleTheme() {
+  const next = effectiveTheme() === 'dark' ? 'light' : 'dark';
+  setTheme(next === deviceTheme() ? 'auto' : next);
+}
+applyTheme();
+if (darkQuery) {
+  const onDeviceChange = () => { if (themePref === 'auto') { applyTheme(); render(); } };
+  if (darkQuery.addEventListener) darkQuery.addEventListener('change', onDeviceChange); else if (darkQuery.addListener) darkQuery.addListener(onDeviceChange);
+}
+
 /* ---------- العرض ---------- */
 function render() {
   if (db.currentMemberId && !member(db.currentMemberId)) db.currentMemberId = null;
@@ -348,6 +379,9 @@ function render() {
 
   $('#tb-title').textContent = TAB_TITLES[ui.tab];
   $('#tb-actions').innerHTML = `<a class="iconbtn fb" href="${esc(feedbackUrl())}" target="_blank" rel="noopener" title="أرسل ملاحظة" aria-label="أرسل ملاحظة">💬</a>`
+    + (effectiveTheme() === 'dark'
+      ? '<button class="iconbtn" data-action="toggle-theme" title="الوضع النهاري" aria-label="التبديل للوضع النهاري">☀️</button>'
+      : '<button class="iconbtn" data-action="toggle-theme" title="الوضع الليلي" aria-label="التبديل للوضع الليلي">🌙</button>')
     + (ui.tab === 'entry' && db.members.length ? '<button class="iconbtn" data-action="open-add-item" title="إضافة عنصر جديد" aria-label="إضافة عنصر جديد">＋</button>' : '');
   document.querySelectorAll('#bottomnav button').forEach((b) => b.classList.toggle('active', b.dataset.tab === ui.tab));
   const html = ui.tab === 'entry' ? viewEntry() : ui.tab === 'summary' ? viewSummary() : ui.tab === 'guide' ? viewGuide() : ui.tab === 'share' ? viewShare() : viewSettings();
@@ -394,9 +428,8 @@ function testerCard() {
 /* تنبيه «الجديد في التحديث»: يظهر مرة وحدة لكل نسخة، للي استخدم التطبيق قبل (مو أول مرة) */
 const SEEN_VERSION_KEY = 'family-tracker-seen-version';
 const WHATS_NEW = [
-  ['🧩', 'لما تضيف <b>عنصر جديد</b> تختار لمين: مرة للعائلة كلها، لكل الأفراد، أو <b>لفرد واحد بس</b> (مثل بيانو لسارة).'],
-  ['🗂️', 'ونفس الشي للأقسام الجديدة: لكل الأفراد، للعائلة كلها، أو لفرد معيّن.'],
-  ['💡', '<b>نصيحة جديدة</b> تطلع لك أعلى صفحة «اليوم» كل ما تفتح التطبيق.'],
+  ['🌙', '<b>الوضع الليلي:</b> زر 🌙 / ☀️ أعلى الشاشة يبدّل بين النهاري والليلي، والتطبيق يتذكر اختيارك.'],
+  ['📱', 'من ⚙️ الإعدادات ← «المظهر» تقدر ترجعه <b>حسب الجهاز</b>، فيتبع إعداد جوالك تلقائيًا.'],
 ];
 /* نصايح المختبرين: كل ما يفتح الصفحة أو يحدّثها تطلع النصيحة اللي بعدها، وبعد الأخيرة ترجع للأولى (لوب) */
 const TIP_KEY = 'family-tracker-tip';
@@ -1105,6 +1138,14 @@ function viewSettings() {
   </section>
 
   <section class="card">
+    <h2>🌓 المظهر</h2>
+    <div class="seg" role="radiogroup" aria-label="المظهر">
+      ${THEMES.map(([k, v]) => `<button data-action="set-theme" data-theme="${k}" role="radio" aria-checked="${themePref === k}" class="${themePref === k ? 'active' : ''}">${v}</button>`).join('')}
+    </div>
+    <p class="hint">«حسب الجهاز» يتبع إعداد جوالك تلقائيًا. وتقدر تبدّل بسرعة من زر ${effectiveTheme() === 'dark' ? '☀️' : '🌙'} أعلى الشاشة.</p>
+  </section>
+
+  <section class="card">
     <h2>🧪 تجربة الأسبوع</h2>
     <p class="hint">النسخة <b>${APP_VERSION}</b> · اليوم ${Math.min(testerDay(testerState()), TASKS.length)} من ${TASKS.length} · أنجزت ${testerState().done.length} مهمة</p>
     <div class="row" style="margin-top:8px">
@@ -1595,6 +1636,8 @@ document.addEventListener('click', (ev) => {
     case 'close-modal-btn': closeModal(); break;
     case 'whatsnew-guide': closeModal(); ui.tab = 'guide'; render(); toTop(); break;
     case 'open-whatsnew': openWhatsNew(); break;
+    case 'toggle-theme': toggleTheme(); keepScroll(render); break;
+    case 'set-theme': setTheme(el.dataset.theme); keepScroll(render); break;
     case 'hide-tip': ui.tipHidden = true; keepScroll(render); break;
     case 'welcome-sample': closeModal(); loadSample(); break;
     case 'add-option': openAddOption(id); break;
