@@ -361,3 +361,11 @@ label.inline select { width: auto; padding: 5px 8px; }
 .tip-card p { margin: 4px 0 0; }
 .tip-card .hint { margin: 0; }
 .tip-card .iconbtn { width: 30px; height: 30px; font-size: 13px; }
+
+/* ---------- تذكير النسخة الاحتياطية ---------- */
+.backup-card { display: flex; align-items: flex-start; gap: 10px; background: var(--accent-soft); border: 1px solid transparent; border-radius: var(--radius); padding: 10px 12px; margin-bottom: 12px; font-size: 13px; line-height: 1.8; }
+.backup-card .backup-ic { font-size: 22px; flex: none; }
+.backup-card .grow { flex: 1; min-width: 0; }
+.backup-card b { display: block; font-size: 14px; }
+.backup-card p { margin: 2px 0 8px; }
+.backup-card .row { gap: 8px; align-items: center; }

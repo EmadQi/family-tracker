@@ -7,7 +7,7 @@
 'use strict';
 
 const STORE_KEY = 'family-tracker-v1';
-const APP_VERSION = 'v0.9.4';
+const APP_VERSION = 'v0.9.5';
 // مساحتان منفصلتان تمامًا: بياناتك الشخصية، والعائلة التجريبية (لتجربة الملخصات بدون ما تختلط ببياناتك)
 const DEMO_KEY = 'family-tracker-demo';
 const SPACE_KEY = 'family-tracker-space';
@@ -371,6 +371,47 @@ if (darkQuery) {
   if (darkQuery.addEventListener) darkQuery.addEventListener('change', onDeviceChange); else if (darkQuery.addListener) darkQuery.addListener(onDeviceChange);
 }
 
+/* ---------- تذكير النسخة الاحتياطية ---------- */
+// البيانات محفوظة في المتصفح بس، فنذكّر مرة بالأسبوع بتنزيل نسخة. التذكير يختفي أول ما تنزل النسخة،
+// و«ذكّرني بعدين» يأجله 3 أيام. نحسب من آخر نسخة، ولو ما فيه نسخة فمن أقدم تسجيل.
+const BACKUP_KEY = 'family-tracker-backup';
+const BACKUP_EVERY_DAYS = 7;
+const BACKUP_SNOOZE_DAYS = 3;
+function backupState() {
+  try { const s = JSON.parse(localStorage.getItem(BACKUP_KEY)); if (s && typeof s === 'object') return s; } catch (e) { /* تخزين غير متاح */ }
+  return {};
+}
+function saveBackupState(s) { try { localStorage.setItem(BACKUP_KEY, JSON.stringify(s)); } catch (e) { /* تجاهل */ } }
+const daysBetween = (a, b) => Math.round((toDate(b) - toDate(a)) / 86400000);
+function markBackedUp() { const s = backupState(); s.last = today(); delete s.snooze; saveBackupState(s); }
+function snoozeBackup() { const s = backupState(); s.snooze = addDays(today(), BACKUP_SNOOZE_DAYS); saveBackupState(s); }
+/** كم يوم من آخر نسخة (أو من أقدم تسجيل) لو حان وقت التذكير، وإلا null. العائلة التجريبية ما تحتاج نسخة. */
+function backupDueDays() {
+  if (space !== 'mine' || !db.entries.length) return null;
+  const s = backupState();
+  const t = today();
+  if (s.snooze && t < s.snooze) return null;
+  const from = s.last || db.entries.reduce((min, e) => (e.date && e.date < min ? e.date : min), t);
+  const n = daysBetween(from, t);
+  return n >= BACKUP_EVERY_DAYS ? n : null;
+}
+function backupCard() {
+  const n = backupDueDays();
+  if (n === null) return '';
+  const when = backupState().last ? `آخر نسخة احتياطية كانت قبل ${n} يوم.` : 'ما نزّلت نسخة احتياطية من بياناتك للحين.';
+  return `<div class="backup-card" role="status">
+    <span class="backup-ic">💾</span>
+    <div class="grow"><b>وقت النسخة الاحتياطية</b>
+      <p>${when} بياناتك محفوظة في هذا المتصفح بس، والنسخة تحميها لو انمسح المتصفح أو غيّرت جوالك.</p>
+      <div class="row"><button class="btn small" data-action="backup-now">⬇️ نزّل نسخة الحين</button>
+        <button class="btn ghost small" data-action="backup-later">ذكّرني بعدين</button></div>
+    </div>
+  </div>`;
+}
+/** التطبيق مفتوح من الشاشة الرئيسية (مو داخل المتصفح)؟ */
+const isStandalone = () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } };
+const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
 /* ---------- العرض ---------- */
 function render() {
   if (db.currentMemberId && !member(db.currentMemberId)) db.currentMemberId = null;
@@ -428,13 +469,15 @@ function testerCard() {
 /* تنبيه «الجديد في التحديث»: يظهر مرة وحدة لكل نسخة، للي استخدم التطبيق قبل (مو أول مرة) */
 const SEEN_VERSION_KEY = 'family-tracker-seen-version';
 const WHATS_NEW = [
-  ['🌙', '<b>الوضع الليلي:</b> زر 🌙 / ☀️ أعلى الشاشة يبدّل بين النهاري والليلي، والتطبيق يتذكر اختيارك.'],
-  ['📱', 'من ⚙️ الإعدادات ← «المظهر» تقدر ترجعه <b>حسب الجهاز</b>، فيتبع إعداد جوالك تلقائيًا.'],
+  ['💾', '<b>تذكير النسخة الاحتياطية:</b> مرة بالأسبوع يطلع لك تذكير في صفحة اليوم، وبضغطة وحدة تنزّل نسخة من بياناتك. يختفي أول ما تنزّلها، وتقدر تأجله.'],
+  ['📲', '<b>أيقونة التطبيق:</b> صار له أيقونة واسم، ولو أضفته للشاشة الرئيسية يفتح مثل أي تطبيق.'],
+  ['🍎', 'في الآيفون: التطبيق اللي تضيفه للشاشة الرئيسية له تخزين منفصل عن Safari، فصدّر بياناتك من Safari أول واستوردها داخله.'],
 ];
 /* نصايح المختبرين: كل ما يفتح الصفحة أو يحدّثها تطلع النصيحة اللي بعدها، وبعد الأخيرة ترجع للأولى (لوب) */
 const TIP_KEY = 'family-tracker-tip';
 const TIPS = [
-  '📲 <b>أضف التطبيق للشاشة الرئيسية:</b> في الآيفون، من زر المشاركة في Safari اختر «إضافة إلى الشاشة الرئيسية». كذا يفتح مثل التطبيق، وبياناتك تكون بأمان أكثر.',
+  '📲 <b>أضف التطبيق للشاشة الرئيسية:</b> في الآيفون من زر المشاركة في Safari، وفي أندرويد من قائمة Chrome، اختر «إضافة إلى الشاشة الرئيسية». في الآيفون صدّر بياناتك أول واستوردها داخل التطبيق، لأن له تخزين منفصل عن Safari.',
+  '💾 <b>نزّل نسخة احتياطية كل أسبوع:</b> من «📤 المشاركة» نزّل ملف فيه كل الأفراد، واحفظه في الملفات أو الدرايف.',
   '🕶️ <b>لا تستخدم التصفح الخفي:</b> في التصفح الخفي (Private) تنمسح بياناتك أول ما تقفل النافذة.',
   '🌐 <b>خلك على نفس المتصفح:</b> بياناتك محفوظة في المتصفح اللي سجلت فيه بس. لو فتحت الرابط من متصفح أو جهاز ثاني ما بتلقاها، إلا إذا نقلتها بالتصدير والاستيراد.',
   '⏱️ <b>سجّل أول بأول:</b> دقيقة وحدة آخر اليوم تكفي، والملخص يطلع أدق كل ما سجلت يوميًا.',
@@ -504,7 +547,8 @@ function viewEntry() {
       </form>
     </div>
     ${hasDemo() ? '<button class="btn ghost block" data-action="use-demo">أو افتح العائلة التجريبية</button>' : '<button class="btn ghost block" data-action="load-sample">أو جرّب العائلة التجريبية (3 سنوات)</button>'}
-    <p class="hint center">العائلة التجريبية منفصلة عن بياناتك، وتمسحها متى ما بغيت.</p>`;
+    <p class="hint center">العائلة التجريبية منفصلة عن بياناتك، وتمسحها متى ما بغيت.</p>
+    ${isStandalone() && isIOS() ? '<div class="tip-card"><div><b>📲 عندك بيانات في Safari؟</b><p>في الآيفون، التطبيق من الشاشة الرئيسية له تخزين منفصل عن Safari. افتح الرابط في Safari وصدّر بياناتك من «📤 المشاركة»، وبعدها استوردها هنا من نفس التبويب.</p></div></div>' : ''}`;
   }
   const m = member(db.currentMemberId);
   const d = ui.date;
@@ -517,7 +561,7 @@ function viewEntry() {
       <div class="sec-body">${items.length ? items.map((it) => fieldHtml(it, entryFor(owner, d, it.id)?.value)).join('') : '<p class="empty">لا توجد عناصر بعد.</p>'}</div>
     </div>`;
   };
-  return `${testerCard()}${tipCard()}
+  return `${testerCard()}${backupCard() || tipCard()}
   <div class="daynav">
     <button class="iconbtn" data-action="day-step" data-dir="-1" title="اليوم السابق" aria-label="اليوم السابق">▶</button>
     <div class="daynav-mid">
@@ -1309,6 +1353,7 @@ function viewShare() {
         <div class="members-strip wrap">${db.members.map((m) => `<label class="chip check"><input type="checkbox" name="m" value="${esc(m.id)}" checked>${avatar(m, 'sm')}${esc(m.name)}</label>`).join('') || '<p class="muted">لا يوجد أفراد.</p>'}</div>
         <p class="hint">الفعاليات العائلية والجو تُضمَّن دائمًا لأنها مشتركة.</p>
       </div>
+      ${space === 'mine' ? `<p class="hint">💾 ${backupState().last ? `آخر نسخة احتياطية (كل الأفراد): ${showDay(backupState().last)}` : 'ما فيه نسخة احتياطية للحين. نزّل الملف وفيه كل الأفراد واحفظه في مكان آمن.'}</p>` : ''}
       <div class="row">
         <button class="btn" name="act" value="download">⬇️ تنزيل الملف</button>
         ${canShareFiles() ? '<button class="btn ghost" name="act" value="share">مشاركة</button>' : ''}
@@ -1328,9 +1373,7 @@ function viewShare() {
   </div>`;
 }
 
-function doExport(f, submitter) {
-  const ids = new Set(f.getAll('m'));
-  if (!ids.size) { toast('اختر فردًا واحدًا على الأقل'); return; }
+function exportFile(ids) {
   const data = {
     app: 'family-tracker', version: 4, exportedAt: new Date().toISOString(),
     members: db.members.filter((m) => ids.has(m.id)),
@@ -1339,16 +1382,39 @@ function doExport(f, submitter) {
     entries: db.entries.filter((e) => ids.has(e.memberId) || e.memberId === FAMILY),
   };
   const name = `family-tracker-${today()}.json`;
-  const file = new File([JSON.stringify(data)], name, { type: 'application/json' });
-  if (submitter?.value === 'share') {
-    navigator.share({ files: [file], title: 'بيانات سجل العائلة' }).catch(() => {});
-    return;
-  }
+  return new File([JSON.stringify(data)], name, { type: 'application/json' });
+}
+const shareFile = (file) => navigator.share({ files: [file], title: 'بيانات سجل العائلة' });
+function downloadFile(file) {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(file); a.download = name;
+  a.href = URL.createObjectURL(file); a.download = file.name;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+
+function doExport(f, submitter) {
+  const ids = new Set(f.getAll('m'));
+  if (!ids.size) { toast('اختر فردًا واحدًا على الأقل'); return; }
+  const file = exportFile(ids);
+  // نحسبها نسخة احتياطية بس لو فيها كل الأفراد
+  const full = space === 'mine' && db.members.every((m) => ids.has(m.id));
+  if (submitter?.value === 'share') {
+    shareFile(file).then(() => { if (full) { markBackedUp(); keepScroll(render); } }).catch(() => {});
+    return;
+  }
+  downloadFile(file);
+  if (full) markBackedUp();
+  keepScroll(render);
   toast('تم التصدير');
+}
+
+/** زر «نزّل نسخة الحين» في تذكير النسخة الاحتياطية: كل الأفراد بضغطة وحدة.
+ *  من الشاشة الرئيسية نستخدم المشاركة (فيها «حفظ في الملفات») لأن التنزيل المباشر ما يشتغل زين هناك. */
+function backupNow() {
+  const file = exportFile(new Set(db.members.map((m) => m.id)));
+  const done = () => { markBackedUp(); keepScroll(render); toast('تم حفظ النسخة الاحتياطية ✅'); };
+  if (isStandalone() && canShareFiles()) { shareFile(file).then(done).catch(() => {}); return; }
+  downloadFile(file); done();
 }
 
 const mergeById = (a, b) => {
@@ -1371,6 +1437,7 @@ async function doImport(f) {
   if (f.get('mode') === 'replace') {
     if (!confirm('سيتم حذف كل البيانات الحالية واستبدالها بمحتوى الملف. متابعة؟')) return;
     db = { ...data, currentMemberId: data.members[0]?.id || null };
+    if (space === 'mine') markBackedUp(); // بياناتك الحين نفس الملف اللي عندك
   } else {
     db.members = mergeById(db.members, data.members);
     db.sections = mergeById(db.sections, data.sections);
@@ -1639,6 +1706,8 @@ document.addEventListener('click', (ev) => {
     case 'toggle-theme': toggleTheme(); keepScroll(render); break;
     case 'set-theme': setTheme(el.dataset.theme); keepScroll(render); break;
     case 'hide-tip': ui.tipHidden = true; keepScroll(render); break;
+    case 'backup-now': backupNow(); break;
+    case 'backup-later': snoozeBackup(); keepScroll(render); toast(`راح نذكّرك بعد ${BACKUP_SNOOZE_DAYS} أيام`); break;
     case 'welcome-sample': closeModal(); loadSample(); break;
     case 'add-option': openAddOption(id); break;
     case 'open-goal': openGoal(id); break;

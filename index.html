@@ -6,13 +6,21 @@
   <title>سجل العائلة</title>
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#FFFFFF">
+  <!-- أيقونة التطبيق وملف manifest: عشان يصير تطبيق على الشاشة الرئيسية (أندرويد وآيفون) -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="سجل العائلة">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <!-- نطبّق الوضع المحفوظ (نهاري/ليلي) قبل ما تنرسم الصفحة عشان ما يطلع وميض -->
   <script>(function () { try { var t = localStorage.getItem('family-tracker-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) { /* تجاهل */ } })();</script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
   <!-- مع كل نسخة جديدة: غيّر ?v= هنا وفي version.json و APP_VERSION في app.js -->
-  <link rel="stylesheet" href="styles.css?v=0.9.4">
+  <link rel="stylesheet" href="styles.css?v=0.9.5">
 </head>
 <body>
   <div id="app">
@@ -35,7 +43,7 @@
   </div>
   <div id="modal"></div>
   <div id="toast" class="toast" hidden></div>
-  <script src="analytics.js?v=0.9.4"></script>
-  <script src="app.js?v=0.9.4"></script>
+  <script src="analytics.js?v=0.9.5"></script>
+  <script src="app.js?v=0.9.5"></script>
 </body>
 </html>
