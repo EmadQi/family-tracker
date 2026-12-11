@@ -7,7 +7,7 @@
 'use strict';
 
 const STORE_KEY = 'family-tracker-v1';
-const APP_VERSION = 'v0.9.6';
+const APP_VERSION = 'v0.9.7';
 // مساحتان منفصلتان تمامًا: بياناتك الشخصية، والعائلة التجريبية (لتجربة الملخصات بدون ما تختلط ببياناتك)
 const DEMO_KEY = 'family-tracker-demo';
 const SPACE_KEY = 'family-tracker-space';
@@ -30,6 +30,66 @@ const TASKS = [
   'جرّب زر «＋ إضافة» وأضف خيار جديد لقائمة (هواية، فيتامين، أو فعالية).',
   'افتح الملخص اللي اخترته لقسمك الجديد: هل حققتوا الهدف؟ جرّب فرد واحد وبدّل بين شهري وسنوي.',
   'آخر يوم: أرسل لنا رأيك العام 💬، وإذا ما تحتاج العائلة التجريبية امسحها من الإعدادات.',
+];
+/* مهام الأسبوع المتجددة: بعد أسبوع التجربة الأول، كل جمعة تطلع مجموعة جديدة (7 مهام، يوم لكل مهمة).
+   الأسبوع يبدأ الجمعة. بعد آخر مجموعة ترجع للأولى (لوب). لإضافة أسابيع: زد مجموعة في آخر القائمة. */
+const WEEKS_START = '2026-12-11'; // جمعة: بداية المجموعة الأولى
+const WEEK_SEEN_KEY = 'family-tracker-seen-week';
+const WEEKLY_TASKS = [
+  { title: '🤒 أسبوع الصحة', tasks: [
+    'سجّل صحة كل فرد اليوم، ولو أحد تعبان حدد الأعراض ونوع المرض.',
+    'سجّل الفيتامين أو الدواء اللي ياخذه أحد في البيت، ولو ما لقيته أضفه من «＋ إضافة».',
+    'سجّل حرارة الجسم لأي فرد قستها له، حتى لو كانت طبيعية.',
+    'افتح ملخص «🤒 المرض» وشوف تقويم الشهر: مين أكثر واحد مرض؟',
+    'في ملخص المرض اختر فرد واحد، وبدّل بين شهري وسنوي.',
+    'ارجع لأي يوم فات من الأسبوع وكمّل تسجيله لو ناقص.',
+    'أرسل لنا رأيك عن قسم الصحة من زر 💬.',
+  ] },
+  { title: '🎉 أسبوع الفعاليات', tasks: [
+    'سجّل فعالية عائلية اليوم، حتى لو كانت قعدة في البيت.',
+    'لو أحد غاب عن الفعالية، حدد مين غاب واكتب السبب في الملاحظات.',
+    'فعالية تسوونها كثير وما لقيتها في القائمة؟ أضفها من «＋ إضافة».',
+    'سجّل حالة الجو ودرجة حرارته اليوم.',
+    'افتح ملخص «🎉 الفعاليات والهوايات» وشوف مين أكثر واحد حضر.',
+    'في الرسم تحت أي عنصر، اضغط على شهر عشان تفتحه.',
+    'أرسل لنا رأيك 💬: وش الفعالية اللي تتمنى التطبيق يتابعها أكثر؟',
+  ] },
+  { title: '😴 أسبوع النوم', tasks: [
+    'سجّل نوم كل فرد (من – إلى).',
+    'سجّل نوع يوم كل فرد: دراسة، عمل، إجازة، أو ويكيند.',
+    'لو أحد غاب عن الدراسة أو العمل، سجّل غيابه.',
+    'افتح ملخص «📋 النوم واليوميات» وشوف متوسط ساعات النوم.',
+    'في الملخص اختر فرد واحد وشوف نومه هذا الشهر.',
+    'جرّب الوضع الليلي 🌙 من الزر فوق وسجّل نوم الليلة.',
+    'أرسل لنا رأيك 💬: هل تسجيل النوم سهل ولا يبي له تعديل؟',
+  ] },
+  { title: '🎯 أسبوع الهوايات والأهداف', tasks: [
+    'سجّل هوايات كل فرد اليوم.',
+    'هواية يحبها أحد في البيت وما هي في القائمة؟ أضفها من «＋ إضافة».',
+    'حط هدف لهواية، مثل القراءة 3 أيام بالأسبوع، من «🎯 حدد هدف» في الإعدادات.',
+    'سجّل الهوايات اليوم بعد، عشان يبان تقدمك في الهدف.',
+    'افتح ملخص «🎉 الفعاليات والهوايات» وشوف نسبة تحقيق الهدف.',
+    'بدّل الملخص بين شهري وكل الفترة وقارن.',
+    'أرسل لنا رأيك 💬: هل الأهداف واضحة ومفيدة؟',
+  ] },
+  { title: '🗂️ أسبوع قسمك الخاص', tasks: [
+    'من الإعدادات أضف قسم جديد يهمك، مثل القراءة أو القرآن أو الرياضة.',
+    'أضف عنصر في قسمك واختر نوعه: أيقونات، رقم، نعم/لا، أو وقت من – إلى.',
+    'سجّل في قسمك الجديد اليوم.',
+    'غيّر اسم أي عنصر أو قسم من الإعدادات لو تبي اسم أوضح.',
+    'اختر تحت أي ملخص يطلع قسمك.',
+    'افتح الملخص وشوف كيف طلع قسمك.',
+    'أرسل لنا رأيك 💬: وش القسم اللي تتمنى يكون جاهز في التطبيق؟',
+  ] },
+  { title: '📊 أسبوع المراجعة', tasks: [
+    'افتح الملخص على «كل الفترة» وشوف كم سجّلت من أول ما بديت.',
+    'ارجع للأسبوع اللي فات وكمّل أي يوم ناقص.',
+    'شوف تقويم الفعاليات للشهر: وش أكثر نوع فعالية عندكم؟',
+    'في ملخص المرض قارن بين الأفراد: مين أقل واحد مرض؟',
+    'احذف من الإعدادات أي عنصر ما تستخدمه، عشان تصير القوائم أخف.',
+    'افتح العائلة التجريبية وقارن ملخصاتها بملخصاتك، وبعدها ارجع لبياناتك.',
+    'أرسل لنا رأيك العام 💬 عن التطبيق بعد هالأسابيع.',
+  ] },
 ];
 function testerState() {
   try { const s = JSON.parse(localStorage.getItem(TESTER_KEY)); if (s && s.started) return s; } catch (e) { /* تخزين غير متاح */ }
@@ -408,23 +468,35 @@ function testerDay(s) {
   return Math.max(1, Math.round((toDate(today()) - toDate(s.started)) / 86400000) + 1);
 }
 
+/** رقم أسبوع المهام المتجددة (يبدأ كل جمعة) ورقم اليوم فيه (الجمعة = 1). */
+function weekInfo() {
+  const days = Math.max(0, Math.round((toDate(today()) - toDate(WEEKS_START)) / 86400000));
+  return { week: Math.floor(days / 7), day: (days % 7) + 1 };
+}
+/** المهام المعروضة الآن: أسبوع التجربة الأول للمستخدم الجديد، وبعده مجموعة الأسبوع اللي تتجدد كل جمعة. */
+function currentTasks() {
+  const s = testerState();
+  const tday = testerDay(s);
+  if (tday <= TASKS.length) return { trial: true, title: 'تجربة الأسبوع الأول', list: TASKS, day: tday, done: s.done };
+  const { week, day } = weekInfo();
+  const set = WEEKLY_TASKS[week % WEEKLY_TASKS.length];
+  return { trial: false, week, title: set.title, list: set.tasks, day, done: s.weekId === week ? (s.weekDone || []) : [] };
+}
+
 /** بطاقة مهمة اليوم أعلى صفحة اليوم. */
 function testerCard() {
-  const s = testerState();
-  const day = testerDay(s);
-  if (day > TASKS.length + 3) return ''; // بعد انتهاء التجربة بأيام تختفي البطاقة
-  const idx = Math.min(day, TASKS.length) - 1;
-  const doneCount = s.done.length;
-  const finished = day > TASKS.length;
+  const c = currentTasks();
+  const idx = Math.min(c.day, c.list.length) - 1;
   return `<details class="tester" ${ui.testerOpen ? 'open' : ''}>
     <summary data-action="toggle-tester">
       <span class="tester-ic">🧪</span>
-      <span class="grow"><b>${finished ? 'خلصت تجربة الأسبوع، شكرًا لك!' : `مهمة اليوم ${day} من ${TASKS.length}`}</b>
-        <span class="hint">${finished ? 'أرسل لنا رأيك العام من زر 💬' : esc(TASKS[idx])}</span></span>
-      <span class="badge muted">${doneCount}/${TASKS.length}</span>
+      <span class="grow"><b>${esc(c.title)} · مهمة اليوم ${c.day} من ${c.list.length}</b>
+        <span class="hint">${esc(c.list[idx])}</span></span>
+      <span class="badge muted">${c.done.length}/${c.list.length}</span>
     </summary>
-    <ol class="tasks">${TASKS.map((t, i) => `<li class="${i === idx && !finished ? 'now' : ''}">
-      <label class="check"><input type="checkbox" data-task="${i}" ${s.done.includes(i) ? 'checked' : ''}> <span>${esc(t)}</span></label></li>`).join('')}</ol>
+    <ol class="tasks">${c.list.map((t, i) => `<li class="${i === idx ? 'now' : ''}">
+      <label class="check"><input type="checkbox" data-task="${i}" ${c.done.includes(i) ? 'checked' : ''}> <span>${esc(t)}</span></label></li>`).join('')}</ol>
+    ${c.trial ? '' : '<p class="hint">تتجدد المهام كل جمعة 🗓️</p>'}
     <a class="btn ghost small" href="${esc(feedbackUrl())}" target="_blank" rel="noopener">💬 أرسل ملاحظة</a>
   </details>`;
 }
@@ -432,6 +504,7 @@ function testerCard() {
 /* تنبيه «الجديد في التحديث»: يظهر مرة وحدة لكل نسخة، للي استخدم التطبيق قبل (مو أول مرة) */
 const SEEN_VERSION_KEY = 'family-tracker-seen-version';
 const WHATS_NEW = [
+  ['🗓️', '<b>مهام الأسبوع تتجدد:</b> كل جمعة تطلع لك مجموعة مهام جديدة، مهمة لكل يوم، أعلى صفحة «اليوم».'],
   ['🌙', '<b>الوضع الليلي:</b> صار فيه زر 🌙 فوق يقلب التطبيق ليلي، و ☀️ يرجعه نهاري، والتطبيق يتذكر اختيارك. جرّبه من الزر تحت.'],
   ['🌓', 'وتقدر تختار من الإعدادات في «المظهر»: حسب الجهاز، نهاري، أو ليلي.'],
 ];
@@ -475,6 +548,21 @@ function openWhatsNew() {
     </div>
   </div>`);
 }
+
+/** تنبيه مهام الأسبوع الجديدة: يطلع مرة وحدة كل جمعة (أو أول فتح بعدها). */
+function openWeekNotice() {
+  const c = currentTasks();
+  modal(`<div class="dialog welcome" role="dialog" aria-label="مهام الأسبوع الجديدة">
+    <div class="welcome-ic">🗓️</div>
+    <h2>مهام الأسبوع الجديدة: ${esc(c.title)}</h2>
+    <p>كل جمعة تتجدد المهام. مهمة وحدة لكل يوم، وتلقاها أعلى صفحة «اليوم».</p>
+    <ol class="welcome-list">${c.list.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>
+    <div class="actions">
+      <button class="btn" data-action="week-start">يلا نبدأ</button>
+    </div>
+  </div>`);
+}
+function markWeekSeen() { try { localStorage.setItem(WEEK_SEEN_KEY, String(weekInfo().week)); } catch (e) { /* تجاهل */ } }
 
 /** شاشة الترحيب: تظهر أول مرة فقط، وتنفتح مرة ثانية من الإعدادات. */
 function openWelcome() {
@@ -1001,7 +1089,7 @@ function periodsHtml(periods, showMember) {
 
 /* --- 💡 فكرة التطبيق: شرح الأفكار للمختبرين --- */
 function viewGuide() {
-  const st = testerState(); const day = Math.min(testerDay(st), TASKS.length);
+  const c = currentTasks();
   return `
   <section class="card guide">
     <h2>💡 الفكرة باختصار</h2>
@@ -1056,8 +1144,9 @@ function viewGuide() {
   </section>
 
   <section class="card guide">
-    <h2>🗓️ مهام الأسبوع (اليوم ${day} من ${TASKS.length})</h2>
-    <ol class="tasks">${TASKS.map((t, i) => `<li class="${i === day - 1 ? 'now' : ''}"><label class="check"><input type="checkbox" data-task="${i}" ${st.done.includes(i) ? 'checked' : ''}> <span>${esc(t)}</span></label></li>`).join('')}</ol>
+    <h2>🗓️ مهام الأسبوع: ${esc(c.title)} (اليوم ${c.day} من ${c.list.length})</h2>
+    <ol class="tasks">${c.list.map((t, i) => `<li class="${i === c.day - 1 ? 'now' : ''}"><label class="check"><input type="checkbox" data-task="${i}" ${c.done.includes(i) ? 'checked' : ''}> <span>${esc(t)}</span></label></li>`).join('')}</ol>
+    ${c.trial ? '' : '<p class="hint">تتجدد المهام كل جمعة.</p>'}
     <a class="btn block" href="${esc(feedbackUrl())}" target="_blank" rel="noopener">💬 أرسل ملاحظتك</a>
     <p class="hint center">النسخة ${APP_VERSION}</p>
   </section>`;
@@ -1152,8 +1241,8 @@ function viewSettings() {
   </section>
 
   <section class="card">
-    <h2>🧪 تجربة الأسبوع</h2>
-    <p class="hint">النسخة <b>${APP_VERSION}</b> · اليوم ${Math.min(testerDay(testerState()), TASKS.length)} من ${TASKS.length} · أنجزت ${testerState().done.length} مهمة</p>
+    <h2>🧪 مهام الأسبوع</h2>
+    <p class="hint">النسخة <b>${APP_VERSION}</b> · ${esc(currentTasks().title)} · اليوم ${currentTasks().day} من ${currentTasks().list.length} · أنجزت ${currentTasks().done.length} مهمة</p>
     <div class="row" style="margin-top:8px">
       <a class="btn" href="${esc(feedbackUrl())}" target="_blank" rel="noopener">💬 أرسل ملاحظة</a>
       <button class="btn ghost" data-action="open-welcome">شاشة الترحيب</button>
@@ -1641,6 +1730,7 @@ document.addEventListener('click', (ev) => {
     case 'welcome-start': closeModal(); break;
     case 'close-modal-btn': closeModal(); break;
     case 'whatsnew-theme': toggleTheme(); keepScroll(render); openWhatsNew(); break;
+    case 'week-start': closeModal(); ui.tab = 'entry'; ui.testerOpen = true; render(); toTop(); break;
     case 'whatsnew-guide': closeModal(); ui.tab = 'guide'; render(); toTop(); break;
     case 'open-whatsnew': openWhatsNew(); break;
     case 'toggle-theme': toggleTheme(); keepScroll(render); break;
@@ -1780,10 +1870,13 @@ document.addEventListener('change', (ev) => {
   else if (t.id === 'sumFrom' || t.id === 'sumTo') { ui[t.id === 'sumFrom' ? 'from' : 'to'] = t.value; ui.mode = 'custom'; render(); }
   else if (t.id === 'sumGap') { ui.gap = Number(t.value); render(); }
   else if (t.dataset.task !== undefined) {
-    const st = testerState(); const i = Number(t.dataset.task);
-    st.done = t.checked ? [...new Set([...st.done, i])] : st.done.filter((x) => x !== i);
+    const st = testerState(); const i = Number(t.dataset.task); const c = currentTasks();
+    const toggle = (arr) => (t.checked ? [...new Set([...arr, i])] : arr.filter((x) => x !== i));
+    let done;
+    if (c.trial) done = st.done = toggle(st.done);
+    else { done = st.weekDone = toggle(c.done); st.weekId = c.week; }
     saveTester(st);
-    const b = t.closest('details')?.querySelector('summary .badge'); if (b) b.textContent = `${st.done.length}/${TASKS.length}`;
+    const b = t.closest('details')?.querySelector('summary .badge'); if (b) b.textContent = `${done.length}/${c.list.length}`;
     if (t.checked) toast('أحسنت! ✓');
   }
   else if (t.id === 'newItemType') {
@@ -1828,6 +1921,10 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
   let seenVersion = null;
   try { seenVersion = localStorage.getItem(SEEN_VERSION_KEY); localStorage.setItem(SEEN_VERSION_KEY, APP_VERSION); } catch (e) { /* تجاهل */ }
   render();
-  if (first) openWelcome();
-  else if (seenVersion !== APP_VERSION) openWhatsNew();
+  let seenWeek = null;
+  try { seenWeek = localStorage.getItem(WEEK_SEEN_KEY); } catch (e) { /* تجاهل */ }
+  const newWeek = !currentTasks().trial && seenWeek !== String(weekInfo().week);
+  if (first) { openWelcome(); markWeekSeen(); }
+  else if (seenVersion !== APP_VERSION) { openWhatsNew(); markWeekSeen(); }
+  else if (newWeek) { openWeekNotice(); markWeekSeen(); }
 })();
