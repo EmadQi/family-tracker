@@ -7,7 +7,7 @@
 'use strict';
 
 const STORE_KEY = 'family-tracker-v1';
-const APP_VERSION = 'v0.9.7';
+const APP_VERSION = 'v0.9.8';
 // مساحتان منفصلتان تمامًا: بياناتك الشخصية، والعائلة التجريبية (لتجربة الملخصات بدون ما تختلط ببياناتك)
 const DEMO_KEY = 'family-tracker-demo';
 const SPACE_KEY = 'family-tracker-space';
@@ -312,35 +312,154 @@ function sanitize(d) {
   };
 }
 
+/* ---------- الحفظ الآمن ----------
+ * 1) ما نكتب أبدًا فوق بيانات ما قدرنا نقراها (تالفة): ننسخها على جنب ونوقف الحفظ لين يقرر المستخدم.
+ * 2) بعد كل حفظ نقرأ البيانات ونتأكد إنها وصلت.
+ * 3) لو فشل الحفظ يطلع شريط أحمر ثابت (#savebar) فيه «إعادة المحاولة» و«نسخة احتياطية»، وما يختفي لين ينحل.
+ * 4) لو نافذة ثانية غيّرت البيانات، ما نكتب فوقها: نحدّث من التخزين أول. */
+const BROKEN_KEY = 'family-tracker-broken'; // نسخة من بيانات تالفة — ما تنمسح إلا يدويًا
+const UNDO_KEY = 'family-tracker-undo'; // نسخة تلقائية قبل «استبدال الكل» و«مسح بياناتي»
+// lastRaw: آخر نص قريناه أو كتبناه · status: ok | failed · blocked: null | 'corrupt' | 'unavailable'
+const store = { lastRaw: null, status: 'ok', error: null, blocked: null };
+
 function load() {
-  try { const raw = localStorage.getItem(spaceKey()); if (raw) return sanitize(migrate(JSON.parse(raw))); } catch (e) { /* تخزين غير متاح أو تالف */ }
-  return defaultData();
+  store.blocked = null; store.status = 'ok'; store.error = null;
+  let raw;
+  try { raw = localStorage.getItem(spaceKey()); } catch (e) { store.blocked = 'unavailable'; store.lastRaw = null; return defaultData(); }
+  store.lastRaw = raw;
+  if (!raw) return defaultData();
+  try { return sanitize(migrate(JSON.parse(raw))); } catch (e) {
+    store.blocked = 'corrupt';
+    try {
+      let prev = null; try { prev = JSON.parse(localStorage.getItem(BROKEN_KEY)); } catch (e2) { /* نسخة قديمة تالفة */ }
+      if (!prev || prev.raw !== raw) localStorage.setItem(BROKEN_KEY, JSON.stringify({ at: new Date().toISOString(), space, raw }));
+    } catch (e2) { /* ما فيه مساحة: البيانات التالفة باقية في مكانها لأننا ما نكتب فوقها */ }
+    return defaultData();
+  }
 }
-// ترقية: لو بياناتك الشخصية هي العائلة التجريبية القديمة (قبل v0.9)، ننقلها لمساحة التجربة
+// ترقية: لو بياناتك الشخصية هي العائلة التجريبية القديمة (قبل v0.9)، ننقلها لمساحة التجربة.
+// ما نمسح شي إلا بعد ما ننقله، ولو فيه عائلة تجريبية من قبل نخلي بياناتك مكانها.
 (() => {
   try {
     const raw = localStorage.getItem(STORE_KEY); if (!raw) return;
     const names = (JSON.parse(raw).members || []).map((m) => m.name);
-    if (names.length === SAMPLE_NAMES.length && SAMPLE_NAMES.every((n) => names.includes(n))) {
-      if (!localStorage.getItem(DEMO_KEY)) localStorage.setItem(DEMO_KEY, raw);
-      localStorage.removeItem(STORE_KEY);
+    if (names.length === SAMPLE_NAMES.length && SAMPLE_NAMES.every((n) => names.includes(n)) && !localStorage.getItem(DEMO_KEY)) {
+      localStorage.setItem(DEMO_KEY, raw);
+      if (localStorage.getItem(DEMO_KEY) === raw) localStorage.removeItem(STORE_KEY);
     }
   } catch (e) { /* تجاهل */ }
 })();
 let db = load();
-function save() {
-  try { localStorage.setItem(spaceKey(), JSON.stringify(db)); } catch (e) { toast('تعذّر الحفظ في المتصفح'); }
+let persistAsked = false;
+
+/** يحفظ ويتأكد إن الحفظ وصل. يرجّع true بس لو انحفظ فعلًا.
+ *  force: كتابة مقصودة فوق المحفوظ (مثل تحميل العائلة التجريبية أو «ابدأ من جديد»). */
+function save(opts = {}) {
+  if (store.blocked) { renderSaveBar(); return false; }
+  const key = spaceKey();
+  const json = JSON.stringify(db);
+  try {
+    if (!opts.force && localStorage.getItem(key) !== store.lastRaw) {
+      // نافذة ثانية غيّرت البيانات بعد ما قريناها: ما نكتب فوقها
+      reloadFromStorage('تعدّلت البيانات من نافذة ثانية، وحدّثناها هنا. أعد آخر تعديل لو ما ظهر.');
+      return false;
+    }
+    localStorage.setItem(key, json);
+    if (localStorage.getItem(key) !== json) throw new Error('verify-failed');
+    store.lastRaw = json;
+    setSaveStatus('ok');
+    if (!persistAsked) { persistAsked = true; askPersist(); }
+    return true;
+  } catch (e) {
+    setSaveStatus('failed', e);
+    return false;
+  }
 }
+function setSaveStatus(status, err = null) { store.status = status; store.error = err; renderSaveBar(); }
+const isQuotaError = (e) => !!e && (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22 || e.code === 1014);
+
+/** نطلب من المتصفح ما يمسح بياناتنا لحاله لو امتلأت مساحة الجهاز */
+let persistState = null; // null: ما نعرف · true · false
+async function askPersist() {
+  try {
+    if (!navigator.storage?.persist) return;
+    persistState = await navigator.storage.persisted();
+    if (!persistState) persistState = await navigator.storage.persist();
+  } catch (e) { /* غير مدعوم */ }
+}
+(async () => { try { if (navigator.storage?.persisted) persistState = await navigator.storage.persisted(); } catch (e) { /* غير مدعوم */ } })();
+
+function reloadFromStorage(msg) {
+  db = load(); renderSaveBar();
+  if (typeof render === 'function') keepScroll(render);
+  if (msg) toast(msg);
+}
+// نافذة ثانية حفظت: نقرأ اللي حفظته عشان ما نكتب فوقه
+window.addEventListener('storage', (ev) => {
+  if (ev.key === null || ev.key === spaceKey()) reloadFromStorage('تحدّثت البيانات من نافذة ثانية');
+});
+
+/** الشريط الأحمر: يطلع لو البيانات تالفة أو التخزين ممنوع أو فشل آخر حفظ */
+function renderSaveBar() {
+  const bar = document.getElementById('savebar'); if (!bar) return;
+  let msg = ''; let btns = '';
+  const backupBtn = '<button class="btn small" data-action="backup-now">⬇️ نسخة احتياطية</button>';
+  if (store.blocked === 'corrupt') {
+    msg = '⚠️ بياناتك المحفوظة تالفة وما قدرنا نقراها. وقّفنا الحفظ عشان ما نكتب فوقها.';
+    btns = '<button class="btn small" data-action="dl-broken">⬇️ نزّل البيانات التالفة</button><button class="btn small" data-action="start-fresh">ابدأ من جديد</button>';
+  } else if (store.blocked === 'unavailable') {
+    msg = '⚠️ المتصفح مانع الحفظ (ممكن لأنه تصفح خفي). أي شي تسجّله يضيع لما تقفل الصفحة.';
+    btns = backupBtn;
+  } else if (store.status === 'failed') {
+    const full = isQuotaError(store.error);
+    msg = full ? '⚠️ ما انحفظ آخر تعديل: مساحة المتصفح ممتلئة.' : '⚠️ ما انحفظ آخر تعديل.';
+    btns = '<button class="btn small" data-action="retry-save">إعادة المحاولة</button>' + backupBtn
+      + (full && space === 'mine' && hasDemo() ? '<button class="btn small" data-action="clear-demo">امسح العائلة التجريبية</button>' : '');
+  }
+  bar.hidden = !msg;
+  bar.innerHTML = msg ? `<span class="savebar-msg">${msg}</span><span class="savebar-btns">${btns}</span>` : '';
+}
+
+/** نسخة تلقائية قبل عملية تمسح البيانات (استبدال أو مسح). ترجّع false لو ما فيه مساحة. */
+function takeSnapshot(reason) {
+  try {
+    localStorage.setItem(UNDO_KEY, JSON.stringify({ at: new Date().toISOString(), space, reason, raw: localStorage.getItem(spaceKey()) }));
+    return true;
+  } catch (e) { return false; }
+}
+function readSnapshot() {
+  try { const s = JSON.parse(localStorage.getItem(UNDO_KEY)); return s && s.space === space ? s : null; } catch (e) { return null; }
+}
+/** قبل أي عملية تمسح البيانات: نسخة تلقائية، ولو ما فيه مساحة ننزّل ملف نسخة احتياطية */
+function protectBefore(reason) {
+  if (takeSnapshot(reason)) return true;
+  if (!confirm('ما فيه مساحة لنسخة تلقائية. بننزّل لك ملف نسخة احتياطية أول، بعدها نكمل. موافق؟')) return false;
+  downloadBackup();
+  return true;
+}
+function restoreSnapshot() {
+  const s = readSnapshot(); if (!s) return;
+  let data;
+  try { data = s.raw ? sanitize(migrate(JSON.parse(s.raw))) : defaultData(); } catch (e) { toast('النسخة التلقائية تالفة، ما قدرنا نرجعها'); return; }
+  const before = db; db = data;
+  if (save({ force: true })) {
+    try { localStorage.removeItem(UNDO_KEY); } catch (e) { /* تجاهل */ }
+    render(); toast('رجّعنا بياناتك مثل ما كانت ✓');
+  } else { db = before; render(); }
+}
+
 /** التبديل بين بياناتك والعائلة التجريبية — كل مساحة محفوظة لحالها. */
 function switchSpace(to) {
   save(); space = to;
   try { localStorage.setItem(SPACE_KEY, to); } catch (e) { /* تجاهل */ }
-  db = load(); ui.date = today(); ui.sumMember = 'all'; render(); toTop();
+  db = load(); renderSaveBar(); ui.date = today(); ui.sumMember = 'all'; render(); toTop();
 }
 function clearDemo() {
   try { localStorage.removeItem(DEMO_KEY); } catch (e) { /* تجاهل */ }
   if (space === 'demo') { space = 'mine'; try { localStorage.setItem(SPACE_KEY, 'mine'); } catch (e) { /* تجاهل */ } db = load(); }
-  render(); toast('انمسحت العائلة التجريبية — بياناتك ما تأثرت');
+  // لو كان الحفظ فاشل لأن المساحة ممتلئة، نجرّب مرة ثانية بعد ما فضت مساحة
+  if (store.status === 'failed') save();
+  renderSaveBar(); render(); toast('انمسحت العائلة التجريبية — بياناتك ما تأثرت');
 }
 const hasDemo = () => { try { return !!localStorage.getItem(DEMO_KEY); } catch (e) { return false; } };
 
@@ -451,6 +570,7 @@ function render() {
   const html = ui.tab === 'entry' ? viewEntry() : ui.tab === 'summary' ? viewSummary() : ui.tab === 'guide' ? viewGuide() : ui.tab === 'share' ? viewShare() : viewSettings();
   const banner = space === 'demo' ? `<div class="demo-banner"><span>🧪 أنت في <b>العائلة التجريبية</b> — بياناتك محفوظة لحالها</span><button class="btn small" data-action="use-mine">رجوع لبياناتي</button></div>` : '';
   $('#view').innerHTML = `<div class="view-inner">${banner}${html}</div>`;
+  renderSaveBar();
 }
 const toTop = () => $('#view').scrollTo({ top: 0, behavior: 'smooth' });
 
@@ -504,9 +624,9 @@ function testerCard() {
 /* تنبيه «الجديد في التحديث»: يظهر مرة وحدة لكل نسخة، للي استخدم التطبيق قبل (مو أول مرة) */
 const SEEN_VERSION_KEY = 'family-tracker-seen-version';
 const WHATS_NEW = [
-  ['🗓️', '<b>مهام الأسبوع تتجدد:</b> كل جمعة تطلع لك مجموعة مهام جديدة، مهمة لكل يوم، أعلى صفحة «اليوم».'],
-  ['🌙', '<b>الوضع الليلي:</b> صار فيه زر 🌙 فوق يقلب التطبيق ليلي، و ☀️ يرجعه نهاري، والتطبيق يتذكر اختيارك. جرّبه من الزر تحت.'],
-  ['🌓', 'وتقدر تختار من الإعدادات في «المظهر»: حسب الجهاز، نهاري، أو ليلي.'],
+  ['🛡️', '<b>حماية بياناتك:</b> لو صار أي خطأ في الحفظ يطلع شريط أحمر واضح فيه «إعادة المحاولة» و«نسخة احتياطية»، وما يختفي لين ينحل.'],
+  ['↩️', '<b>تراجع:</b> قبل «استبدال الكل» في الاستيراد أو «مسح بياناتي» ناخذ نسخة تلقائية، وتقدر ترجعها من تبويب «📤 المشاركة».'],
+  ['🪟', 'لو فتحت التطبيق في أكثر من نافذة، ما تمسح وحدة شغل الثانية.'],
 ];
 /* نصايح المختبرين: كل ما يفتح الصفحة أو يحدّثها تطلع النصيحة اللي بعدها، وبعد الأخيرة ترجع للأولى (لوب) */
 const TIP_KEY = 'family-tracker-tip';
@@ -541,7 +661,7 @@ function openWhatsNew() {
     <div class="welcome-ic">🆕</div>
     <h2>الجديد في التحديث ${APP_VERSION}</h2>
     <ul class="welcome-list">${WHATS_NEW.map(([ic, t]) => `<li>${ic} ${t}</li>`).join('')}</ul>
-    <button class="btn ghost block" data-action="whatsnew-theme">${effectiveTheme() === 'dark' ? '☀️ رجّعه نهاري' : '🌙 جرّب الوضع الليلي'}</button>
+    <button class="btn ghost block" data-action="whatsnew-backup">📤 خذ نسخة احتياطية</button>
     <div class="actions">
       <button class="btn ghost" data-action="whatsnew-guide">شوف تبويب الفكرة</button>
       <button class="btn" data-action="close-modal-btn">تمام</button>
@@ -1394,8 +1514,29 @@ const canShareFiles = () => {
   try { return !!(navigator.canShare && navigator.canShare({ files: [new File(['{}'], 'x.json', { type: 'application/json' })] })); } catch (e) { return false; }
 };
 
+/** بطاقات الأمان في تبويب المشاركة: النسخة التلقائية، والبيانات التالفة المحفوظة على جنب، وحالة الحماية */
+function safetyCardsHtml() {
+  const fmt = (iso) => { try { return new Date(iso).toLocaleString('ar-SA-u-nu-latn', { dateStyle: 'medium', timeStyle: 'short' }); } catch (e) { return iso.slice(0, 16).replace('T', ' '); } };
+  const snap = readSnapshot();
+  let broken = null; try { broken = JSON.parse(localStorage.getItem(BROKEN_KEY)); } catch (e) { /* تجاهل */ }
+  const why = { import: 'قبل «استبدال الكل»', reset: 'قبل «مسح بياناتي»' };
+  return (snap ? `<div class="card safety">
+    <h2>↩️ نسخة تلقائية</h2>
+    <p class="hint">أخذناها ${why[snap.reason] || ''} · ${esc(fmt(snap.at))}</p>
+    <div class="row"><button class="btn small" data-action="undo-restore">رجّع بياناتي مثل ما كانت</button><button class="btn danger small" data-action="undo-dismiss">احذف النسخة</button></div>
+  </div>` : '')
+  + (broken?.raw && !store.blocked ? `<div class="card safety">
+    <h2>🧩 بيانات تالفة محفوظة على جنب</h2>
+    <p class="hint">من ${esc(fmt(broken.at))}. نزّلها وأرسلها لنا لو تبغى نحاول نرجّعها.</p>
+    <div class="row"><button class="btn small" data-action="dl-broken-old">⬇️ نزّلها</button><button class="btn danger small" data-action="broken-dismiss">احذفها</button></div>
+  </div>` : '')
+  + (space === 'mine' && persistState !== null ? `<p class="hint persist-note">${persistState
+    ? '🔒 المتصفح ما راح يمسح بياناتك لحاله لو امتلأت مساحة الجوال.'
+    : '⚠️ المتصفح ممكن يمسح بياناتك لحاله لو امتلأت مساحة الجوال. أضف التطبيق للشاشة الرئيسية، وخذ نسخة احتياطية بين فترة وفترة.'}</p>` : '');
+}
+
 function viewShare() {
-  return `
+  return `${safetyCardsHtml()}
   <div class="card">
     <h2>📤 تصدير / مشاركة</h2>
     <form data-form="export" class="stack-form">
@@ -1423,26 +1564,39 @@ function viewShare() {
   </div>`;
 }
 
+/** بيانات التصدير: كل الأفراد، أو الأفراد المختارين بس */
+function exportData(ids = null) {
+  const keep = (id) => !ids || ids.has(id);
+  return {
+    app: 'family-tracker', version: 4, exportedAt: new Date().toISOString(),
+    members: db.members.filter((m) => keep(m.id)),
+    sections: db.sections,
+    items: db.items,
+    entries: db.entries.filter((e) => keep(e.memberId) || e.memberId === FAMILY),
+  };
+}
+function downloadFile(name, text, type = 'application/json') {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+/** نسخة احتياطية كاملة من اللي في الذاكرة الحين (تشتغل حتى لو الحفظ فاشل) */
+function downloadBackup() {
+  downloadFile(`family-tracker-${today()}.json`, JSON.stringify(exportData()));
+  toast('نزّلنا نسخة احتياطية');
+}
+
 function doExport(f, submitter) {
   const ids = new Set(f.getAll('m'));
   if (!ids.size) { toast('اختر فردًا واحدًا على الأقل'); return; }
-  const data = {
-    app: 'family-tracker', version: 4, exportedAt: new Date().toISOString(),
-    members: db.members.filter((m) => ids.has(m.id)),
-    sections: db.sections,
-    items: db.items,
-    entries: db.entries.filter((e) => ids.has(e.memberId) || e.memberId === FAMILY),
-  };
   const name = `family-tracker-${today()}.json`;
-  const file = new File([JSON.stringify(data)], name, { type: 'application/json' });
+  const text = JSON.stringify(exportData(ids));
   if (submitter?.value === 'share') {
-    navigator.share({ files: [file], title: 'بيانات سجل العائلة' }).catch(() => {});
+    navigator.share({ files: [new File([text], name, { type: 'application/json' })], title: 'بيانات سجل العائلة' }).catch(() => {});
     return;
   }
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(file); a.download = name;
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  downloadFile(name, text);
   toast('تم التصدير');
 }
 
@@ -1461,10 +1615,12 @@ async function doImport(f) {
   if (data?.app !== 'family-tracker' || !Array.isArray(data.members) || !Array.isArray(data.items) || !Array.isArray(data.entries)) {
     toast('هذا ليس ملف بيانات من سجل العائلة'); return;
   }
-  data = sanitize(migrate(data));
+  try { data = sanitize(migrate(data)); } catch (e) { toast('الملف تالف، وما غيّرنا شي في بياناتك'); return; }
   const entries = data.entries;
   if (f.get('mode') === 'replace') {
-    if (!confirm('سيتم حذف كل البيانات الحالية واستبدالها بمحتوى الملف. متابعة؟')) return;
+    if (!data.members.length && !entries.length) { toast('الملف ما فيه بيانات، وما غيّرنا شي في بياناتك'); return; }
+    if (!confirm('سيتم استبدال كل البيانات الحالية بمحتوى الملف. بناخذ نسخة تلقائية قبل، وتقدر ترجعها من تبويب «المشاركة». متابعة؟')) return;
+    if (!protectBefore('import')) return;
     db = { ...data, currentMemberId: data.members[0]?.id || null };
   } else {
     db.members = mergeById(db.members, data.members);
@@ -1475,8 +1631,8 @@ async function doImport(f) {
     db.entries = [...map.values()];
     db = sanitize(db);
   }
-  save(); closeModal(); render();
-  toast(`تم استيراد ${data.members.length} فرد و${entries.length} سجل`);
+  const ok = save(); closeModal(); render();
+  if (ok) toast(`تم استيراد ${data.members.length} فرد و${entries.length} سجل`);
 }
 
 /* ---------- بيانات تجريبية: عائلة من 5 أفراد لمدة 3 سنوات ---------- */
@@ -1688,9 +1844,9 @@ function loadSample() {
   if (space === 'mine') save();
   space = 'demo';
   try { localStorage.setItem(SPACE_KEY, 'demo'); } catch (e) { /* تجاهل */ }
-  db = buildSample();
+  db = buildSample(); store.blocked = null; store.lastRaw = null; // مساحة التجربة تنكتب من جديد عمدًا
   ui.mode = 'month'; ui.month = today().slice(0, 7); ui.sumMember = 'all'; ui.date = today();
-  save(); render(); toTop(); toast('حمّلنا عائلة تجريبية من 5 أفراد لـ 3 سنوات — بياناتك محفوظة لحالها');
+  save({ force: true }); render(); toTop(); toast('حمّلنا عائلة تجريبية من 5 أفراد لـ 3 سنوات — بياناتك محفوظة لحالها');
 }
 
 /* ---------- الأحداث ---------- */
@@ -1729,7 +1885,7 @@ document.addEventListener('click', (ev) => {
     case 'open-welcome': openWelcome(); break;
     case 'welcome-start': closeModal(); break;
     case 'close-modal-btn': closeModal(); break;
-    case 'whatsnew-theme': toggleTheme(); keepScroll(render); openWhatsNew(); break;
+    case 'whatsnew-backup': closeModal(); ui.tab = 'share'; render(); toTop(); break;
     case 'week-start': closeModal(); ui.tab = 'entry'; ui.testerOpen = true; render(); toTop(); break;
     case 'whatsnew-guide': closeModal(); ui.tab = 'guide'; render(); toTop(); break;
     case 'open-whatsnew': openWhatsNew(); break;
@@ -1778,11 +1934,46 @@ document.addEventListener('click', (ev) => {
     case 'load-sample': loadSample(); break;
     case 'use-demo': switchSpace('demo'); break;
     case 'use-mine': switchSpace('mine'); break;
+    case 'backup-now': downloadBackup(); break;
+    case 'retry-save': if (save()) toast('انحفظ ✓'); break;
+    case 'dl-broken': {
+      let raw = null;
+      try { raw = localStorage.getItem(spaceKey()) || JSON.parse(localStorage.getItem(BROKEN_KEY))?.raw || null; } catch (e) { /* تجاهل */ }
+      if (raw) downloadFile(`family-tracker-broken-${today()}.txt`, raw, 'text/plain'); else toast('ما لقينا البيانات التالفة');
+      break;
+    }
+    case 'start-fresh': {
+      let kept = false;
+      try { kept = !!JSON.parse(localStorage.getItem(BROKEN_KEY))?.raw; } catch (e) { /* تجاهل */ }
+      const msg = kept
+        ? 'نبدأ من جديد؟ البيانات التالفة تبقى محفوظة على جنب، وتقدر تنزّلها بعدين من تبويب «المشاركة».'
+        : 'ما قدرنا نحفظ نسخة من البيانات التالفة، فبننزّلها لك ملف قبل ما نبدأ من جديد. موافق؟';
+      if (!confirm(msg)) break;
+      if (!kept) { try { const raw = localStorage.getItem(spaceKey()); if (raw) downloadFile(`family-tracker-broken-${today()}.txt`, raw, 'text/plain'); } catch (e) { /* تجاهل */ } }
+      store.blocked = null;
+      if (save({ force: true })) { toast('بدأنا من جديد ✓'); render(); }
+      break;
+    }
+    case 'undo-restore':
+      if (confirm('نرجّع بياناتك مثل ما كانت قبل آخر استبدال أو مسح؟ أي شي سجّلته بعدها بيروح.')) restoreSnapshot();
+      break;
+    case 'undo-dismiss':
+      if (confirm('نحذف النسخة التلقائية؟ بعدها ما تقدر ترجع لها.')) { try { localStorage.removeItem(UNDO_KEY); } catch (e) { /* تجاهل */ } render(); }
+      break;
+    case 'dl-broken-old': {
+      try { const b = JSON.parse(localStorage.getItem(BROKEN_KEY)); if (b?.raw) downloadFile(`family-tracker-broken-${b.at.slice(0, 10)}.txt`, b.raw, 'text/plain'); } catch (e) { toast('ما لقينا البيانات التالفة'); }
+      break;
+    }
+    case 'broken-dismiss':
+      if (confirm('نحذف نسخة البيانات التالفة نهائيًا؟')) { try { localStorage.removeItem(BROKEN_KEY); } catch (e) { /* تجاهل */ } render(); }
+      break;
     case 'clear-demo':
       if (confirm('مسح العائلة التجريبية؟ بياناتك الشخصية ما راح تتأثر.')) clearDemo();
       break;
     case 'reset':
-      if (confirm('مسح كل بياناتك الشخصية (الأفراد والعناصر والسجلات) نهائيًا؟ العائلة التجريبية ما تتأثر.')) { db = defaultData(); save(); render(); toast('انمسحت بياناتك'); }
+      if (confirm('مسح كل بياناتك الشخصية (الأفراد والعناصر والسجلات)؟ بناخذ نسخة تلقائية قبل، وتقدر ترجعها من تبويب «المشاركة». العائلة التجريبية ما تتأثر.') && protectBefore('reset')) {
+        db = defaultData(); if (save()) toast('انمسحت بياناتك. تقدر ترجعها من تبويب «المشاركة»'); render();
+      }
       break;
     case 'del-member': {
       const m = member(id);
@@ -1834,7 +2025,8 @@ document.addEventListener('submit', (ev) => {
     const name = f.get('name').trim(); if (!name) return;
     const m = { id: uid(), name }; db.members.push(m);
     if (!db.currentMemberId) db.currentMemberId = m.id;
-    save(); render(); toast(db.members.length === 1 ? `أهلاً ${name} 👋 أضف باقي عائلتك من الإعدادات` : `تمت إضافة ${name}`);
+    const ok = save(); render();
+    if (ok) toast(db.members.length === 1 ? `أهلاً ${name} 👋 أضف باقي عائلتك من الإعدادات` : `تمت إضافة ${name}`);
   } else if (kind === 'add-section') {
     const name = f.get('name').trim(); if (!name) return;
     const sc = String(f.get('scope') || ''); const only = sc.startsWith('m:') && member(sc.slice(2)) ? sc.slice(2) : null;
