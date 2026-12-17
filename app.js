@@ -7,7 +7,7 @@
 'use strict';
 
 const STORE_KEY = 'family-tracker-v1';
-const APP_VERSION = 'v0.11';
+const APP_VERSION = 'v0.12';
 // مساحتان منفصلتان تمامًا: بياناتك الشخصية، والعائلة التجريبية (لتجربة الملخصات بدون ما تختلط ببياناتك)
 const DEMO_KEY = 'family-tracker-demo';
 const SPACE_KEY = 'family-tracker-space';
@@ -298,6 +298,7 @@ function save(opts = {}) {
     if (localStorage.getItem(key) !== json) throw new Error('verify-failed');
     store.lastRaw = json;
     window.Native?.afterWrite(key, json); // أندرويد: نسخة فورية في ملف (localStorage يكتب على القرص متأخر)
+    if (key === STORE_KEY) sendFilled(); // التذكير ما ينبّه في يوم انعبّى
     setSaveStatus('ok');
     if (!persistAsked) { persistAsked = true; askPersist(); }
     return true;
@@ -483,6 +484,79 @@ if (darkQuery) {
 
 
 /* ---------- العرض ---------- */
+/* ---------- تذكير تعبئة اليوم (أندرويد) ----------
+   الإعداد في أندرويد (Native.reminders)، وهنا الواجهة بس. بعد كل حفظ لبياناتك نرسل الأيام المعبّاة،
+   عشان ما يذكّرك في يوم سجّلت فيه. العائلة التجريبية ما تأثر على التذكير. */
+const REMIND_DEFAULT = '21:00';
+const REMIND_MAX = 3;
+const WEEK_ORDER = [6, 0, 1, 2, 3, 4, 5]; // السبت أول (نفس WEEKDAYS)، والأرقام مثل getDay
+const DAY_NAMES = ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
+
+/** الأيام اللي فيها تسجيل في بياناتك (من أمس وطالع) */
+function filledDays() {
+  let d = db;
+  if (space !== 'mine') { try { d = JSON.parse(localStorage.getItem(STORE_KEY) || 'null'); } catch (e) { d = null; } }
+  const from = addDays(today(), -1);
+  return [...new Set((d?.entries || []).map((e) => e.date).filter((x) => typeof x === 'string' && x >= from))].sort().slice(-60);
+}
+let filledTimer = null;
+function sendFilled() {
+  if (!window.Native?.isNative) return;
+  clearTimeout(filledTimer);
+  filledTimer = setTimeout(() => { window.Native.setReminders({ filled: filledDays() }).catch((e) => console.warn('reminders', e)); }, 400);
+}
+
+function nextReminderText(ms) {
+  if (!ms) return '';
+  const d = new Date(ms), iso = isoDate(d);
+  const day = iso === today() ? 'اليوم' : iso === addDays(today(), 1) ? 'بكرة' : DAY_NAMES[d.getDay()];
+  return `${day} ${clock12(`${pad(d.getHours())}:${pad(d.getMinutes())}`)}`;
+}
+
+function remindersHtml() {
+  const r = window.Native?.isNative ? window.Native.reminders : null;
+  if (!r) return '';
+  const times = r.times && r.times.length ? r.times : [REMIND_DEFAULT];
+  const days = new Set(r.days || []);
+  return `
+  <section class="card" id="reminders">
+    <h2>⏰ التذكير</h2>
+    <label class="switch-row"><input type="checkbox" data-reminder="on" ${r.on ? 'checked' : ''}> <span>ذكّرني أعبّي يوم اليوم</span></label>
+    ${r.on ? `
+    <div class="list remind-times">${times.map((t, i) => `<div class="list-row">
+      <label class="grow">الوقت <input type="time" value="${esc(t)}" data-reminder="time" data-i="${i}" required></label>
+      ${times.length > 1 ? `<button class="btn danger small" data-action="reminder-del-time" data-i="${i}">حذف</button>` : ''}
+    </div>`).join('')}</div>
+    ${times.length < REMIND_MAX ? '<button class="btn ghost small" data-action="reminder-add-time">＋ وقت ثاني</button>' : ''}
+    <p class="hint">الأيام</p>
+    <div class="chips" role="group" aria-label="أيام التذكير">${WEEK_ORDER.map((d, i) => `<button class="chip ${days.has(d) ? 'active' : ''}" data-action="reminder-day" data-day="${d}" aria-pressed="${days.has(d)}" title="${DAY_NAMES[d]}">${WEEKDAYS[i]}</button>`).join('')}</div>
+    ${!r.enabled ? `<p class="hint warn">⚠️ التنبيهات مقفولة لسجل العائلة في إعدادات الجوال، فما راح يوصلك التذكير.</p>
+      <button class="btn block" data-action="reminder-enable">اسمح بالتنبيهات</button>` : ''}
+    <p class="hint">${r.next ? `التذكير الجاي: <b>${esc(nextReminderText(r.next))}</b>. ` : ''}لو سجّلت شي في اليوم قبل الوقت، ما نذكّرك فيه.</p>` : '<p class="hint">تنبيه في الوقت اللي تختاره عشان ما تنسى تسجّل يومكم.</p>'}
+  </section>`;
+}
+
+/** يحفظ إعداد التذكير في أندرويد ويعيد رسم الإعدادات */
+async function updateReminders(o) {
+  try {
+    await window.Native.setReminders({ ...o, filled: filledDays() });
+  } catch (e) {
+    toast('⚠️ ما انحفظ التذكير، جرّب مرة ثانية');
+    await window.Native.refreshReminders();
+  }
+  if (ui.tab === 'settings') keepScroll(render);
+}
+
+async function turnReminders(on) {
+  const r = window.Native.reminders || {};
+  if (!on) { await updateReminders({ on: false }); toast('انقفل التذكير'); return; }
+  await window.Native.enableNotifications();
+  const times = r.times && r.times.length ? r.times : [REMIND_DEFAULT];
+  const days = r.days && r.days.length ? r.days : [0, 1, 2, 3, 4, 5, 6];
+  await updateReminders({ on: true, times, days });
+  toast(window.Native.reminders?.enabled ? `تمام، بنذكّرك ${nextReminderText(window.Native.reminders.next)}` : 'التذكير شغّال، بس لازم تسمح بالتنبيهات');
+}
+
 function render() {
   if (db.currentMemberId && !member(db.currentMemberId)) db.currentMemberId = null;
   if (!db.currentMemberId && db.members.length) db.currentMemberId = db.members[0].id;
@@ -1063,6 +1137,8 @@ function viewSettings() {
     <p class="hint">«حسب الجهاز» يتبع إعداد جوالك تلقائيًا. وتقدر تبدّل بسرعة من زر ${effectiveTheme() === 'dark' ? '☀️' : '🌙'} أعلى الشاشة.</p>
   </section>
 
+  ${remindersHtml()}
+
   ${dataSpacesHtml()}
 
   <section class="card">
@@ -1557,6 +1633,14 @@ document.addEventListener('click', (ev) => {
     case 'close-modal-btn': closeModal(); break;
     case 'toggle-theme': toggleTheme(); keepScroll(render); break;
     case 'set-theme': setTheme(el.dataset.theme); keepScroll(render); break;
+    case 'reminder-add-time': { const t = [...(window.Native.reminders.times || [])]; t.push(t.includes(REMIND_DEFAULT) ? '08:00' : REMIND_DEFAULT); updateReminders({ times: t }); break; }
+    case 'reminder-del-time': { const t = [...window.Native.reminders.times]; t.splice(Number(el.dataset.i), 1); updateReminders({ times: t }); break; }
+    case 'reminder-day': {
+      const d = Number(el.dataset.day); const days = new Set(window.Native.reminders.days || []);
+      if (days.has(d)) { if (days.size === 1) { toast('اختر يوم واحد على الأقل'); break; } days.delete(d); } else days.add(d);
+      updateReminders({ days: [...days] }); break;
+    }
+    case 'reminder-enable': window.Native.enableNotifications().then(() => window.Native.refreshReminders()).then(() => keepScroll(render)); break;
     case 'add-option': openAddOption(id); break;
     case 'tr-start': case 'tr-step': case 'tr-clear': {
       const it = item(id); const owner = ownerOf(it);
@@ -1697,10 +1781,17 @@ document.addEventListener('change', (ev) => {
     if (it.sickIndicator) keepScroll(render);
     return;
   }
+  if (t.dataset.reminder === 'on') { turnReminders(t.checked); return; }
+  if (t.dataset.reminder === 'time') {
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(t.value)) { keepScroll(render); return; }
+    const times = [...window.Native.reminders.times]; times[Number(t.dataset.i)] = t.value;
+    updateReminders({ times }).then(() => toast(`التذكير الجاي: ${nextReminderText(window.Native.reminders?.next)}`));
+    return;
+  }
   if (t.id === 'entryDate') { ui.date = t.value || today(); render(); }
   else if (t.id === 'sumFrom' || t.id === 'sumTo') { ui[t.id === 'sumFrom' ? 'from' : 'to'] = t.value; ui.mode = 'custom'; render(); }
   else if (t.id === 'sumGap') { ui.gap = Number(t.value); render(); }
-  else if (t.dataset.rename) {  } else if (t.dataset.rename) {
+  else if (t.dataset.rename) {
     const name = t.value.trim(); const coll = { member: db.members }[t.dataset.rename]; if (!coll) return;
     const obj = coll.find((x) => x.id === t.dataset.id);
     if (name) { obj.name = name; save(); render(); toast('تم التعديل'); } else t.value = obj.name;
@@ -1728,6 +1819,15 @@ window.Native?.onBack(() => {
   if (ui.tab !== 'entry') { ui.tab = 'entry'; render(); $('#view').scrollTop = 0; return true; }
   return false;
 });
+
+// الضغط على تنبيه التذكير: يفتح تسجيل اليوم
+window.Native?.onOpenToday(() => { closeModal(); ui.tab = 'entry'; ui.date = today(); render(); $('#view').scrollTop = 0; });
+// رجوع التطبيق قدّام: إذن التنبيهات ممكن تغيّر من إعدادات الجوال، واليوم ممكن تغيّر
+window.Native?.onResume(() => {
+  sendFilled();
+  window.Native.refreshReminders().then(() => { if (ui.tab === 'settings') keepScroll(render); });
+});
+if (window.Native?.isNative) sendFilled();
 
 // أول فتح: نمسح مفاتيح فترة المختبرين القديمة ونعرض التطبيق
 (() => {

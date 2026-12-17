@@ -1,27 +1,103 @@
 package io.github.emadqi.familytracker
 
+import android.Manifest
 import android.content.ContentValues
+import android.content.Intent
 import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.provider.Settings
 import com.getcapacitor.JSObject
+import com.getcapacitor.PermissionState
 import com.getcapacitor.Plugin
 import com.getcapacitor.PluginCall
 import com.getcapacitor.PluginMethod
 import com.getcapacitor.annotation.CapacitorPlugin
+import com.getcapacitor.annotation.Permission
+import com.getcapacitor.annotation.PermissionCallback
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 
-/** أشياء صغيرة تحتاجها الواجهة من أندرويد: النسخة الفورية من الحفظ، والحفظ في «التنزيلات»، ولون النافذة. */
-@CapacitorPlugin(name = "Family")
+/** أشياء صغيرة تحتاجها الواجهة من أندرويد: النسخة الفورية من الحفظ، والحفظ في «التنزيلات»، ولون النافذة، والتذكير. */
+@CapacitorPlugin(
+    name = "Family",
+    permissions = [Permission(strings = [Manifest.permission.POST_NOTIFICATIONS], alias = "notify")]
+)
 class FamilyPlugin : Plugin() {
     private companion object {
         val MIRROR_LOCK = Any()
         // mine = بياناتك، demo = العائلة التجريبية (أسماء ثابتة بس، عشان ما ينكتب ملف برا مجلد التطبيق)
         val NAMES = setOf("mine", "demo")
+    }
+
+    override fun load() {
+        Reminders.createChannel(context)
+        // تحديث التطبيق أو أول فتح بعده: نتأكد إن منبّه التذكير محطوط
+        Reminders.run(context)
+        opened(activity.intent)
+    }
+
+    override fun handleOnNewIntent(intent: Intent) {
+        super.handleOnNewIntent(intent)
+        opened(intent)
+    }
+
+    /** ضغط على تنبيه التذكير: الواجهة تفتح تسجيل اليوم. ما فيه بيانات في الطلب، فأي تطبيق يفتحه ما يضر. */
+    private fun opened(intent: Intent?) {
+        if (intent?.action != Reminders.ACTION_OPEN) return
+        // فتح من «التطبيقات الأخيرة» يعيد نفس الطلب القديم
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        intent.action = Intent.ACTION_MAIN
+        notifyListeners("openToday", JSObject(), true)
+    }
+
+    /* ---------- التذكير ---------- */
+
+    @PluginMethod
+    fun getReminders(call: PluginCall) = call.resolve(JSObject(Reminders.toJson(context).toString()))
+
+    /** أي مفتاح ناقص يبقى مثل ما هو: on و times و days من الإعدادات، و filled (الأيام المعبّاة) بعد كل حفظ */
+    @PluginMethod
+    fun setReminders(call: PluginCall) {
+        try {
+            Reminders.update(
+                context,
+                if (call.data.has("on")) call.getBoolean("on") else null,
+                call.getArray("times")?.toList<String>(),
+                call.getArray("days")?.toList<Int>(),
+                call.getArray("filled")?.toList<String>(),
+            )
+            call.resolve(JSObject(Reminders.toJson(context).toString()))
+        } catch (e: Exception) {
+            call.reject("reminders failed", e)
+        }
+    }
+
+    /** يطلب إذن التنبيهات. لو المستخدم رفض من قبل، أندرويد ما يعرض الطلب، فنفتح إعدادات تنبيهات التطبيق. */
+    @PluginMethod
+    fun enableNotifications(call: PluginCall) {
+        val prefs = context.getSharedPreferences("reminders", 0)
+        val canAsk = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            getPermissionState("notify") != PermissionState.GRANTED &&
+            (!prefs.getBoolean("asked", false) || activity.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS))
+        if (canAsk) {
+            prefs.edit().putBoolean("asked", true).apply()
+            return requestPermissionForAlias("notify", call, "notifyAsked")
+        }
+        if (!Reminders.enabled(context)) openNotificationSettings()
+        call.resolve(JSObject().put("enabled", Reminders.enabled(context)))
+    }
+
+    @PermissionCallback
+    private fun notifyAsked(call: PluginCall) = call.resolve(JSObject().put("enabled", Reminders.enabled(context)))
+
+    private fun openNotificationSettings() {
+        activity.startActivity(
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        )
     }
 
     private fun mirrorFile(name: String) = File(context.filesDir, "save-mirror-$name.json")

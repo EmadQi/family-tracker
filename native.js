@@ -90,14 +90,38 @@
     document.documentElement.style.setProperty('--font', "'Thmanyah Sans', 'Tajawal', system-ui, sans-serif");
   }
 
-  const Native = { isNative, afterWrite, saveToDownloads, shareFile, onBack, setBars, build: '' };
+  /* ---------- تذكير تعبئة اليوم ----------
+     الإعداد محفوظ في أندرويد (Reminders.kt)، مو في localStorage، عشان ما يضيع لو انقفل التطبيق بسرعة.
+     reminders = { on, times: ['21:00'], days: [0..6] (0 = الأحد)، enabled: التنبيهات مسموحة، next: وقت التذكير الجاي } */
+  async function setReminders(o) {
+    if (!isNative) return null;
+    Native.reminders = await P.Family.setReminders(o);
+    return Native.reminders;
+  }
+  async function refreshReminders() {
+    if (!isNative) return null;
+    try { Native.reminders = await P.Family.getReminders(); } catch (e) { console.warn('reminders', e); }
+    return Native.reminders;
+  }
+  /** يطلب إذن التنبيهات، أو يفتح إعداداتها لو المستخدم رفض قبل. يرجّع true لو مسموحة */
+  async function enableNotifications() {
+    if (!isNative) return false;
+    try { return !!(await P.Family.enableNotifications()).enabled; } catch (e) { return false; }
+  }
+  /** الضغط على تنبيه التذكير */
+  function onOpenToday(fn) { if (isNative) P.Family.addListener('openToday', fn); }
+  /** رجوع التطبيق قدّام (مثلًا بعد ما غيّر المستخدم إذن التنبيهات من إعدادات الجوال) */
+  function onResume(fn) { if (isNative) P.App.addListener('resume', fn); }
+
+  const Native = { isNative, afterWrite, saveToDownloads, shareFile, onBack, setBars, build: '',
+    reminders: null, setReminders, refreshReminders, enableNotifications, onOpenToday, onResume };
   window.Native = Native;
 
   const timeout = (ms) => new Promise((ok) => setTimeout(ok, ms));
   // لو تعلّقت الإضافة لأي سبب ما نخلي التطبيق يعلّق: بعد 3 ثواني نكمل بالمحفوظ
   window.nativeReady = isNative
     ? Promise.race([
-      Promise.all([restore(), P.App.getInfo().then((i) => { Native.build = i.version; })]),
+      Promise.all([restore(), P.App.getInfo().then((i) => { Native.build = i.version; }), refreshReminders()]),
       timeout(3000),
     ]).catch((e) => console.warn('native', e))
     : Promise.resolve();

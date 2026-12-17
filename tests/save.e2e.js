@@ -59,6 +59,12 @@ test('حفظ حقيقي: فرد جديد من الإعدادات يوصل للت
   await page.reload(); await page.evaluate(() => closeModal());
   await page.click('#bottomnav [data-tab=settings]');
   assert.ok(await page.locator('#view input[data-rename=member]').first().inputValue() === 'تجربة الحفظ');
+  // تعديل الاسم ينحفظ
+  await page.locator('#view input[data-rename=member]').first().fill('اسم جديد');
+  await page.locator('#view input[data-rename=member]').first().blur();
+  assert.deepStrictEqual(await storedNames(page), ['اسم جديد']);
+  await page.reload(); await page.evaluate(() => closeModal());
+  assert.deepStrictEqual(await page.evaluate(() => db.members.map((m) => m.name)), ['اسم جديد']);
 });
 
 test('بيانات تالفة: ما نكتب فوقها، ونحفظ نسخة على جنب، ويطلع الشريط الأحمر', async (ctx, url) => {
@@ -271,6 +277,10 @@ const FAKE_NATIVE = () => {
   const files = () => JSON.parse(localStorage.getItem('__fake-mirror') || '{}');
   const ok = (v) => Promise.resolve(v);
   window.__calls = [];
+  window.__on = {};
+  // التذكير: نفس منطق Reminders.kt المهم (الإعداد يبقى بعد إعادة الفتح، والمفاتيح الناقصة ما تتغيّر)
+  const rem = () => JSON.parse(localStorage.getItem('__fake-reminders') || '{"on":false,"times":[],"days":[0,1,2,3,4,5,6],"filled":[]}');
+  const remOut = (r) => ({ on: r.on, times: [...r.times].sort(), days: r.days, enabled: !!window.__notifyOk, next: r.on ? Date.now() + 3600e3 : undefined });
   window.Capacitor = {
     isNativePlatform: () => true,
     Plugins: {
@@ -279,8 +289,12 @@ const FAKE_NATIVE = () => {
         mirrorLoad: ({ name }) => ok(files()[name] || {}),
         saveToDownloads: (o) => { window.__calls.push(['downloads', o.name, o.text]); return ok(); },
         setWindowColor: (o) => { window.__calls.push(['window', o.color]); return ok(); },
+        getReminders: () => ok(remOut(rem())),
+        setReminders: (o) => { const r = rem(); for (const k of ['on', 'times', 'days', 'filled']) if (o[k] !== undefined) r[k] = o[k]; localStorage.setItem('__fake-reminders', JSON.stringify(r)); window.__calls.push(['reminders', JSON.parse(JSON.stringify(o))]); return ok(remOut(r)); },
+        enableNotifications: () => { window.__calls.push(['askNotify']); window.__notifyOk = true; return ok({ enabled: true }); },
+        addListener: (n, fn) => { window.__on[n] = fn; },
       },
-      App: { getInfo: () => ok({ version: '0.11.99' }), addListener: (n, fn) => { window.__back = fn; }, minimizeApp: () => { window.__calls.push(['minimize']); return ok(); } },
+      App: { getInfo: () => ok({ version: '0.11.99' }), addListener: (n, fn) => { window.__on[n] = fn; if (n === 'backButton') window.__back = fn; }, minimizeApp: () => { window.__calls.push(['minimize']); return ok(); } },
       SystemBars: { setStyle: (o) => { window.__calls.push(['bars', o.bar, o.style]); return ok(); } },
       Filesystem: { writeFile: (o) => { window.__calls.push(['cache', o.path]); return ok({ uri: 'file:///cache/' + o.path }); } },
       Share: { share: (o) => { window.__calls.push(['share', o.files[0]]); return ok(); } },
@@ -347,6 +361,58 @@ test('أندرويد (مزيّف): الحفظ في التنزيلات والمش
   assert.strictEqual(await page.evaluate(() => ui.tab), 'entry');
   await page.evaluate(() => __back());
   assert.ok(await page.evaluate(() => __calls.some((c) => c[0] === 'minimize')));
+});
+
+test('أندرويد (مزيّف): التذكير يتفعّل ويطلب الإذن، والوقت والأيام تنحفظ، واليوم المعبّى يوصل لأندرويد', async (ctx, url) => {
+  await ctx.addInitScript(FAKE_NATIVE);
+  const page = await open(ctx, url);
+  await addMember(page, 'ذكّرني');
+  await page.click('#bottomnav [data-tab=settings]');
+  assert.ok(await page.isVisible('#reminders'));
+  assert.ok(!(await page.isVisible('#reminders input[type=time]')), 'قبل التفعيل ما فيه أوقات');
+  await page.check('#reminders input[data-reminder=on]');
+  await page.waitForSelector('#reminders input[type=time]');
+  assert.ok(await page.evaluate(() => __calls.some((c) => c[0] === 'askNotify')), 'يطلب إذن التنبيهات');
+  let r = await page.evaluate(() => JSON.parse(localStorage.getItem('__fake-reminders')));
+  assert.strictEqual(r.on, true); assert.deepStrictEqual(r.times, ['21:00']); assert.strictEqual(r.days.length, 7);
+  assert.match(await page.textContent('#reminders'), /التذكير الجاي/);
+  // تغيير الوقت، ووقت ثاني، وشيل يوم
+  await page.fill('#reminders input[data-i="0"]', '07:30');
+  if (await page.evaluate(() => JSON.parse(localStorage.getItem('__fake-reminders')).times[0] !== '07:30')) await page.locator('#reminders input[data-i="0"]').blur();
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('__fake-reminders')).times[0] === '07:30');
+  await page.click('#reminders [data-action=reminder-add-time]');
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('__fake-reminders')).times.length === 2);
+  await page.click('#reminders [data-action=reminder-day][data-day="5"]'); // الجمعة
+  await page.waitForFunction(() => !JSON.parse(localStorage.getItem('__fake-reminders')).days.includes(5));
+  // بعد إعادة الفتح الإعداد باقي (من أندرويد، مو من localStorage حق الصفحة)
+  await page.reload(); await page.waitForFunction(() => typeof db !== 'undefined');
+  await page.click('#bottomnav [data-tab=settings]');
+  assert.strictEqual(await page.inputValue('#reminders input[data-i="0"]'), '07:30');
+  assert.strictEqual(await page.locator('#reminders input[type=time]').count(), 2);
+  assert.strictEqual(await page.getAttribute('#reminders [data-day="5"]', 'aria-pressed'), 'false');
+  // تسجيل شي في اليوم يرسل اليوم المعبّى لأندرويد
+  await page.click('#bottomnav [data-tab=entry]');
+  await page.locator('form[data-form=entry] label.chip.check').first().click();
+  await page.waitForFunction(() => (JSON.parse(localStorage.getItem('__fake-reminders')).filled || []).includes(today()));
+  // العائلة التجريبية ما تغيّر الأيام المعبّاة
+  await page.evaluate(() => { loadSample(); });
+  await page.waitForTimeout(600);
+  const filled = await page.evaluate(() => JSON.parse(localStorage.getItem('__fake-reminders')).filled);
+  assert.deepStrictEqual(filled, [await page.evaluate(() => today())]);
+  // الضغط على التنبيه يفتح تسجيل اليوم
+  await page.evaluate(() => { ui.tab = 'summary'; render(); __on.openToday(); });
+  assert.strictEqual(await page.evaluate(() => ui.tab), 'entry');
+  // إقفال التذكير
+  await page.evaluate(() => { switchSpace('mine'); ui.tab = 'settings'; render(); });
+  await page.uncheck('#reminders input[data-reminder=on]');
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('__fake-reminders')).on === false);
+  assert.strictEqual(await barText(page), '');
+});
+
+test('بدون أندرويد ما يطلع قسم التذكير', async (ctx, url) => {
+  const page = await open(ctx, url);
+  await page.click('#bottomnav [data-tab=settings]');
+  assert.ok(!(await page.isVisible('#reminders')));
 });
 
 (async () => {

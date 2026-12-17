@@ -17,7 +17,7 @@
   <!-- نطبّق الوضع المحفوظ (نهاري/ليلي) قبل ما تنرسم الصفحة عشان ما يطلع وميض -->
   <script>(function () { try { var t = localStorage.getItem('family-tracker-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) { /* تجاهل */ } })();</script>
   <!-- مع كل نسخة جديدة: غيّر ?v= هنا (4 مرات) وفي version.json و APP_VERSION في app.js -->
-  <link rel="stylesheet" href="styles.css?v=0.11">
+  <link rel="stylesheet" href="styles.css?v=0.12">
 </head>
 <body>
   <div id="app">
@@ -41,9 +41,9 @@
   </div>
   <div id="modal"></div>
   <div id="toast" class="toast" hidden></div>
-  <script src="analytics.js?v=0.11"></script>
-  <script src="native.js?v=0.11"></script>
+  <script src="analytics.js?v=0.12"></script>
+  <script src="native.js?v=0.12"></script>
   <!-- app.js بعد ما يجهز جسر أندرويد (يرجّع آخر حفظ لو التطبيق انقفل فجأة) -->
-  <script>nativeReady.then(function () { var s = document.createElement('script'); s.src = 'app.js?v=0.11'; document.body.appendChild(s); });</script>
+  <script>nativeReady.then(function () { var s = document.createElement('script'); s.src = 'app.js?v=0.12'; document.body.appendChild(s); });</script>
 </body>
 </html>

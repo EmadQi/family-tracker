@@ -304,6 +304,51 @@ await step('فشل الحفظ: الشريط الأحمر يطلع ويبقى، �
   assert.equal(await js(`document.getElementById('savebar').hidden`), true);
 });
 
+const pendingAlarm = () => adb('shell', 'dumpsys', 'alarm').split('\n').some((l) => /Alarm\{/.test(l) && l.includes(PKG));
+const notified = () => adb('shell', 'dumpsys', 'notification', '--noredact').split('\n').some((l) => l.includes('لا تنسى تعبّي'));
+
+await step('التذكير: يتفعّل من الإعدادات، ما ينبّه في يوم معبّى، ويطلع في وقته، ويرجع بعد التحديث', async () => {
+  adb('shell', 'pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS');
+  await tab('settings');
+  await js(`document.querySelector('#reminders input[data-reminder=on]').click(), true`, true);
+  await until('تفعيل التذكير', () => js(`!!(Native.reminders && Native.reminders.on && document.querySelector('#reminders input[type=time]'))`));
+  assert.equal(await js(`Native.reminders.enabled`), true, 'التنبيهات مو مسموحة');
+  // الوقت: بعد دقيقتين من الحين (ساعة الجوال)
+  const t = await js(`(() => { const d = new Date(Date.now() + 120000); d.setSeconds(0, 0); window.__due = d.getTime(); return pad(d.getHours()) + ':' + pad(d.getMinutes()); })()`);
+  await js(`(() => { const i = document.querySelector('#reminders input[data-i="0"]'); i.value = '${t}'; i.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`);
+  await until('حفظ الوقت', () => js(`Native.reminders.times[0] === '${t}'`));
+  // اليوم فيه تسجيل (من خطوة تسجيل اليوم): التذكير الجاي مو اليوم
+  assert.equal(await js(`filledDays().includes(today())`), true);
+  if (await js(`isoDate(new Date(__due)) === today()`)) {
+    assert.ok(await js(`Native.reminders.next > __due`), 'ذكّر في يوم معبّى');
+  }
+  // نمسح تسجيل اليوم: التذكير الجاي يصير بعد دقيقتين
+  await js(`(() => { db.entries = db.entries.filter((e) => e.date !== today()); return save(); })()`);
+  await until('الجاي بعد دقيقتين', () => js(`Native.refreshReminders().then((r) => r.next === __due)`), 15_000);
+  assert.ok(pendingAlarm(), 'ما فيه منبّه محطوط');
+  await shot('reminders');
+  // التطبيق في الخلفية، والتنبيه يطلع في وقته
+  adb('shell', 'input', 'keyevent', 'HOME');
+  await until('طلع التنبيه', () => notified(), 200_000);
+  await shot('reminder-notification');
+  // الضغط على التنبيه يفتح تسجيل اليوم (نفس الطلب اللي يرسله التنبيه)
+  await js(`(() => { ui.tab = 'settings'; render(); return true; })()`);
+  adb('shell', 'am', 'start', '-a', 'io.github.emadqi.familytracker.OPEN_TODAY', '-n', `${PKG}/.MainActivity`);
+  await until('فتح تسجيل اليوم', () => js(`ui.tab === 'entry' && ui.date === today()`), 20_000);
+  // تحديث التطبيق يمسح المنبّهات، وأندرويد يرجّعها لحالها (بدون ما ينفتح التطبيق)
+  kill();
+  adb('install', '-r', APK);
+  await until('رجع المنبّه بعد التحديث', () => pendingAlarm(), 30_000);
+  launch();
+  await attach();
+  assert.equal(await js(`Native.reminders.on && Native.reminders.times[0] === '${t}'`), true, 'ضاع إعداد التذكير');
+  // إقفاله يشيل المنبّه
+  await tab('settings');
+  await js(`document.querySelector('#reminders input[data-reminder=on]').click(), true`, true);
+  await until('انقفل', () => js(`Native.reminders.on === false`));
+  await until('انشال المنبّه', () => !pendingAlarm(), 15_000);
+});
+
 await step('«راسل المبرمج» يفتح النموذج في متصفح الجوال والتطبيق يبقى مكانه', async () => {
   await tab('settings');
   await js(`[...document.querySelectorAll('#view a.btn')].find((a) => a.textContent.includes('راسل المبرمج')).click(), true`, true);
