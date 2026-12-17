@@ -278,7 +278,7 @@ await step('التصدير بكلمة سر: الملف مقفول، والاست
   await js(`(() => { const fd = new FormData(); fd.set('file', new File([${JSON.stringify(locked)}], 'x.json')); fd.set('mode', 'merge'); doImport(fd); return true; })()`);
   const answer = (p) => js(`(() => { const f = document.querySelector('#modal form[data-form=password]'); if (!f) return false; f.querySelector('input').value = ${JSON.stringify(p)}; f.querySelector('button.btn:not(.ghost)').click(); return true; })()`);
   await until('كلمة السر', () => answer('غلط'));
-  await until('رفض الغلط', () => js(`/غلط/.test(document.querySelector('#modal')?.textContent || '')`));
+  await until('رفض الغلط', () => js(`/غير صحيحة/.test(document.querySelector('#modal')?.textContent || '')`));
   assert.deepEqual(await names(), []);
   await answer('سر-العائلة');
   await until('رجعت البيانات', async () => (await names()).length === 2);
@@ -297,7 +297,7 @@ await step('فشل الحفظ: الشريط الأحمر يطلع ويبقى، �
   await js(`(() => { window.__set = Storage.prototype.setItem; Storage.prototype.setItem = function () { throw new DOMException('full', 'QuotaExceededError'); }; return true; })()`);
   await addMember('وقت الامتلاء');
   await sleep(3500);
-  assert.match(await js(`document.getElementById('savebar').hidden ? '' : document.getElementById('savebar').textContent`), /ما انحفظ/);
+  assert.match(await js(`document.getElementById('savebar').hidden ? '' : document.getElementById('savebar').textContent`), /لم يُحفظ/);
   await shot('save-error');
   await js(`(() => { Storage.prototype.setItem = window.__set; document.querySelector('#savebar [data-action=retry-save]').click(); return true; })()`);
   await until('انحفظ', async () => (await names()).includes('وقت الامتلاء'));
@@ -305,7 +305,7 @@ await step('فشل الحفظ: الشريط الأحمر يطلع ويبقى، �
 });
 
 const pendingAlarm = () => adb('shell', 'dumpsys', 'alarm').split('\n').some((l) => /Alarm\{/.test(l) && l.includes(PKG));
-const notified = () => adb('shell', 'dumpsys', 'notification', '--noredact').split('\n').some((l) => l.includes('لا تنسى تعبّي'));
+const notified = () => adb('shell', 'dumpsys', 'notification', '--noredact').split('\n').some((l) => l.includes('حان وقت تسجيل'));
 
 await step('التذكير: يتفعّل من الإعدادات، ما ينبّه في يوم معبّى، ويطلع في وقته، ويرجع بعد التحديث', async () => {
   adb('shell', 'pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS');

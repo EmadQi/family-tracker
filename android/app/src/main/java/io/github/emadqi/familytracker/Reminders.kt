@@ -125,7 +125,7 @@ object Reminders {
 
     fun createChannel(c: Context) {
         c.getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, "تذكير تعبئة اليوم", NotificationManager.IMPORTANCE_HIGH)
+            NotificationChannel(CHANNEL, "التذكير اليومي", NotificationManager.IMPORTANCE_HIGH)
         )
     }
 
@@ -146,7 +146,7 @@ object Reminders {
             .setSmallIcon(R.drawable.ic_notify)
             .setColor(c.getColor(R.color.colorPrimary))
             .setContentTitle("سجل العائلة")
-            .setContentText("📝 لا تنسى تعبّي يوم اليوم")
+            .setContentText("📝 حان وقت تسجيل يوم العائلة")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             // النص عام وما فيه شي من بيانات العائلة، فيظهر كامل على شاشة القفل

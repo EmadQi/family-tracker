@@ -254,7 +254,7 @@ test('نسخة بكلمة سر: الملف مقفول، وكلمة السر ال
   await page.click('#view form[data-form=import] button');
   await page.fill('#modal input[name=pass]', 'غلط');
   await page.click('#modal button.btn:not(.ghost)');
-  await page.waitForFunction(() => /غلط/.test(document.querySelector('#modal')?.textContent || ''));
+  await page.waitForFunction(() => /غير صحيحة/.test(document.querySelector('#modal')?.textContent || ''));
   assert.deepStrictEqual(await storedNames(page), []);
   await page.fill('#modal input[name=pass]', 'كلمة-سر-1');
   await page.click('#modal button.btn:not(.ghost)');
@@ -375,7 +375,7 @@ test('أندرويد (مزيّف): التذكير يتفعّل ويطلب الإ
   assert.ok(await page.evaluate(() => __calls.some((c) => c[0] === 'askNotify')), 'يطلب إذن التنبيهات');
   let r = await page.evaluate(() => JSON.parse(localStorage.getItem('__fake-reminders')));
   assert.strictEqual(r.on, true); assert.deepStrictEqual(r.times, ['21:00']); assert.strictEqual(r.days.length, 7);
-  assert.match(await page.textContent('#reminders'), /التذكير الجاي/);
+  assert.match(await page.textContent('#reminders'), /التذكير القادم/);
   // تغيير الوقت، ووقت ثاني، وشيل يوم
   await page.fill('#reminders input[data-i="0"]', '07:30');
   if (await page.evaluate(() => JSON.parse(localStorage.getItem('__fake-reminders')).times[0] !== '07:30')) await page.locator('#reminders input[data-i="0"]').blur();

@@ -291,7 +291,7 @@ function save(opts = {}) {
   try {
     if (!opts.force && localStorage.getItem(key) !== store.lastRaw) {
       // نافذة ثانية غيّرت البيانات بعد ما قريناها: ما نكتب فوقها
-      reloadFromStorage('تعدّلت البيانات من نافذة ثانية، وحدّثناها هنا. أعد آخر تعديل لو ما ظهر.');
+      reloadFromStorage('تغيّرت البيانات من نافذة أخرى، وتم تحديثها هنا. أعد آخر تعديل إذا لم يظهر.');
       return false;
     }
     localStorage.setItem(key, json);
@@ -328,7 +328,7 @@ function reloadFromStorage(msg) {
 }
 // نافذة ثانية حفظت: نقرأ اللي حفظته عشان ما نكتب فوقه
 window.addEventListener('storage', (ev) => {
-  if (ev.key === null || ev.key === spaceKey()) reloadFromStorage('تحدّثت البيانات من نافذة ثانية');
+  if (ev.key === null || ev.key === spaceKey()) reloadFromStorage('تم تحديث البيانات من نافذة أخرى');
 });
 
 /** الشريط الأحمر: يطلع لو البيانات تالفة أو التخزين ممنوع أو فشل آخر حفظ */
@@ -337,16 +337,16 @@ function renderSaveBar() {
   let msg = ''; let btns = '';
   const backupBtn = '<button class="btn small" data-action="backup-now">⬇️ نسخة احتياطية</button>';
   if (store.blocked === 'corrupt') {
-    msg = '⚠️ بياناتك المحفوظة تالفة وما قدرنا نقراها. وقّفنا الحفظ عشان ما نكتب فوقها.';
-    btns = '<button class="btn small" data-action="dl-broken">⬇️ نزّل البيانات التالفة</button><button class="btn small" data-action="start-fresh">ابدأ من جديد</button>';
+    msg = '⚠️ بياناتك المحفوظة تالفة ولم نتمكن من قراءتها، فأوقفنا الحفظ حتى لا نكتب فوقها.';
+    btns = '<button class="btn small" data-action="dl-broken">⬇️ تنزيل البيانات التالفة</button><button class="btn small" data-action="start-fresh">ابدأ من جديد</button>';
   } else if (store.blocked === 'unavailable') {
-    msg = '⚠️ الجوال مانع الحفظ. أي شي تسجّله يضيع لما تقفل التطبيق.';
+    msg = '⚠️ الحفظ غير متاح على هذا الجوال، وما تسجّله سيضيع عند إغلاق التطبيق.';
     btns = backupBtn;
   } else if (store.status === 'failed') {
     const full = isQuotaError(store.error);
-    msg = full ? '⚠️ ما انحفظ آخر تعديل: مساحة التخزين ممتلئة.' : '⚠️ ما انحفظ آخر تعديل.';
+    msg = full ? '⚠️ لم يُحفظ آخر تعديل: مساحة التخزين ممتلئة.' : '⚠️ لم يُحفظ آخر تعديل.';
     btns = '<button class="btn small" data-action="retry-save">إعادة المحاولة</button>' + backupBtn
-      + (full && space === 'mine' && hasDemo() ? '<button class="btn small" data-action="clear-demo">امسح العائلة التجريبية</button>' : '');
+      + (full && space === 'mine' && hasDemo() ? '<button class="btn small" data-action="clear-demo">مسح العائلة التجريبية</button>' : '');
   }
   bar.hidden = !msg;
   bar.innerHTML = msg ? `<span class="savebar-msg">${msg}</span><span class="savebar-btns">${btns}</span>` : '';
@@ -365,18 +365,18 @@ function readSnapshot() {
 /** قبل أي عملية تمسح البيانات: نسخة تلقائية، ولو ما فيه مساحة ننزّل ملف نسخة احتياطية */
 function protectBefore(reason) {
   if (takeSnapshot(reason)) return true;
-  if (!confirm('ما فيه مساحة لنسخة تلقائية. بننزّل لك ملف نسخة احتياطية أول، بعدها نكمل. موافق؟')) return false;
+  if (!confirm('لا توجد مساحة لنسخة تلقائية. سننزّل لك ملف نسخة احتياطية أولًا، ثم نكمل. موافق؟')) return false;
   downloadBackup();
   return true;
 }
 function restoreSnapshot() {
   const s = readSnapshot(); if (!s) return;
   let data;
-  try { data = s.raw ? sanitize(migrate(JSON.parse(s.raw))) : defaultData(); } catch (e) { toast('النسخة التلقائية تالفة، ما قدرنا نرجعها'); return; }
+  try { data = s.raw ? sanitize(migrate(JSON.parse(s.raw))) : defaultData(); } catch (e) { toast('النسخة التلقائية تالفة، وتعذّر استرجاعها'); return; }
   const before = db; db = data;
   if (save({ force: true })) {
     try { localStorage.removeItem(UNDO_KEY); } catch (e) { /* تجاهل */ }
-    render(); toast('رجّعنا بياناتك مثل ما كانت ✓');
+    render(); toast('تم استرجاع بياناتك ✓');
   } else { db = before; render(); }
 }
 
@@ -391,7 +391,7 @@ function clearDemo() {
   if (space === 'demo') { space = 'mine'; try { localStorage.setItem(SPACE_KEY, 'mine'); } catch (e) { /* تجاهل */ } db = load(); }
   // لو كان الحفظ فاشل لأن المساحة ممتلئة، نجرّب مرة ثانية بعد ما فضت مساحة
   if (store.status === 'failed') save();
-  renderSaveBar(); render(); toast('انمسحت العائلة التجريبية — بياناتك ما تأثرت');
+  renderSaveBar(); render(); toast('تم مسح العائلة التجريبية، وبياناتك لم تتأثر');
 }
 const hasDemo = () => { try { return !!localStorage.getItem(DEMO_KEY); } catch (e) { return false; } };
 
@@ -509,7 +509,7 @@ function sendFilled() {
 function nextReminderText(ms) {
   if (!ms) return '';
   const d = new Date(ms), iso = isoDate(d);
-  const day = iso === today() ? 'اليوم' : iso === addDays(today(), 1) ? 'بكرة' : DAY_NAMES[d.getDay()];
+  const day = iso === today() ? 'اليوم' : iso === addDays(today(), 1) ? 'غدًا' : DAY_NAMES[d.getDay()];
   return `${day} ${clock12(`${pad(d.getHours())}:${pad(d.getMinutes())}`)}`;
 }
 
@@ -521,18 +521,18 @@ function remindersHtml() {
   return `
   <section class="card" id="reminders">
     <h2>⏰ التذكير</h2>
-    <label class="switch-row"><input type="checkbox" data-reminder="on" ${r.on ? 'checked' : ''}> <span>ذكّرني أعبّي يوم اليوم</span></label>
+    <label class="switch-row"><input type="checkbox" data-reminder="on" ${r.on ? 'checked' : ''}> <span>تذكير يومي بالتسجيل</span></label>
     ${r.on ? `
     <div class="list remind-times">${times.map((t, i) => `<div class="list-row">
       <label class="grow">الوقت <input type="time" value="${esc(t)}" data-reminder="time" data-i="${i}" required></label>
       ${times.length > 1 ? `<button class="btn danger small" data-action="reminder-del-time" data-i="${i}">حذف</button>` : ''}
     </div>`).join('')}</div>
-    ${times.length < REMIND_MAX ? '<button class="btn ghost small" data-action="reminder-add-time">＋ وقت ثاني</button>' : ''}
-    <p class="hint">الأيام</p>
+    ${times.length < REMIND_MAX ? '<button class="btn ghost small" data-action="reminder-add-time">＋ إضافة وقت</button>' : ''}
+    <p class="hint">أيام التذكير</p>
     <div class="chips" role="group" aria-label="أيام التذكير">${WEEK_ORDER.map((d, i) => `<button class="chip ${days.has(d) ? 'active' : ''}" data-action="reminder-day" data-day="${d}" aria-pressed="${days.has(d)}" title="${DAY_NAMES[d]}">${WEEKDAYS[i]}</button>`).join('')}</div>
-    ${!r.enabled ? `<p class="hint warn">⚠️ التنبيهات مقفولة لسجل العائلة في إعدادات الجوال، فما راح يوصلك التذكير.</p>
-      <button class="btn block" data-action="reminder-enable">اسمح بالتنبيهات</button>` : ''}
-    <p class="hint">${r.next ? `التذكير الجاي: <b>${esc(nextReminderText(r.next))}</b>. ` : ''}لو سجّلت شي في اليوم قبل الوقت، ما نذكّرك فيه.</p>` : '<p class="hint">تنبيه في الوقت اللي تختاره عشان ما تنسى تسجّل يومكم.</p>'}
+    ${!r.enabled ? `<p class="hint warn">⚠️ التنبيهات متوقفة لتطبيق سجل العائلة من إعدادات الجوال، لذلك لن يصلك التذكير.</p>
+      <button class="btn block" data-action="reminder-enable">السماح بالتنبيهات</button>` : ''}
+    <p class="hint">${r.next ? `التذكير القادم: <b>${esc(nextReminderText(r.next))}</b>. ` : ''}إذا سجّلت قبل موعد التذكير، فلن يصلك تذكير في ذلك اليوم.</p>` : '<p class="hint">تنبيه يومي في الوقت الذي تختاره، حتى لا يفوتك تسجيل يوم عائلتك.</p>'}
   </section>`;
 }
 
@@ -541,7 +541,7 @@ async function updateReminders(o) {
   try {
     await window.Native.setReminders({ ...o, filled: filledDays() });
   } catch (e) {
-    toast('⚠️ ما انحفظ التذكير، جرّب مرة ثانية');
+    toast('⚠️ تعذّر حفظ إعداد التذكير، حاول مرة أخرى');
     await window.Native.refreshReminders();
   }
   if (ui.tab === 'settings') keepScroll(render);
@@ -549,12 +549,12 @@ async function updateReminders(o) {
 
 async function turnReminders(on) {
   const r = window.Native.reminders || {};
-  if (!on) { await updateReminders({ on: false }); toast('انقفل التذكير'); return; }
+  if (!on) { await updateReminders({ on: false }); toast('تم إيقاف التذكير'); return; }
   await window.Native.enableNotifications();
   const times = r.times && r.times.length ? r.times : [REMIND_DEFAULT];
   const days = r.days && r.days.length ? r.days : [0, 1, 2, 3, 4, 5, 6];
   await updateReminders({ on: true, times, days });
-  toast(window.Native.reminders?.enabled ? `تمام، بنذكّرك ${nextReminderText(window.Native.reminders.next)}` : 'التذكير شغّال، بس لازم تسمح بالتنبيهات');
+  toast(window.Native.reminders?.enabled ? `تم تفعيل التذكير. التذكير القادم: ${nextReminderText(window.Native.reminders.next)}` : 'تم تفعيل التذكير، لكن يلزم السماح بالتنبيهات');
 }
 
 function render() {
@@ -569,7 +569,7 @@ function render() {
       : '<button class="iconbtn" data-action="toggle-theme" title="الوضع الليلي" aria-label="التبديل للوضع الليلي">🌙</button>');
   document.querySelectorAll('#bottomnav button').forEach((b) => b.classList.toggle('active', b.dataset.tab === ui.tab));
   const html = ui.tab === 'entry' ? viewEntry() : ui.tab === 'summary' ? viewSummary() : ui.tab === 'share' ? viewShare() : viewSettings();
-  const banner = space === 'demo' ? `<div class="demo-banner"><span>🧪 أنت في <b>العائلة التجريبية</b> — بياناتك محفوظة لحالها</span><button class="btn small" data-action="use-mine">رجوع لبياناتي</button></div>` : '';
+  const banner = space === 'demo' ? `<div class="demo-banner"><span>🧪 أنت في <b>العائلة التجريبية</b> — بياناتك محفوظة بشكل منفصل</span><button class="btn small" data-action="use-mine">العودة إلى بياناتي</button></div>` : '';
   $('#view').innerHTML = `<div class="view-inner">${banner}${html}</div>`;
   renderSaveBar();
 }
@@ -589,7 +589,7 @@ const feedbackUrl = () => `${FEEDBACK_FORM}?usp=pp_url&${FEEDBACK_FIELDS.page}=$
 /* --- التسجيل اليومي --- */
 function viewEntry() {
   if (!db.members.length) {
-    return `<div class="emptystate"><div class="em">👨‍👩‍👧‍👦</div><h2>ابدأ بإضافة نفسك</h2><p>اكتب اسمك وابدأ. بعدها تقدر تضيف باقي أفراد عائلتك من ⚙️ الإعدادات، وتسجّل فعاليات العائلة وهوايات وصحة ونوم كل فرد.</p></div>
+    return `<div class="emptystate"><div class="em">👨‍👩‍👧‍👦</div><h2>ابدأ بإضافة نفسك</h2><p>اكتب اسمك للبدء، ثم أضف بقية أفراد عائلتك من ⚙️ الإعدادات، وسجّل فعاليات العائلة وهوايات كل فرد وصحته ونومه.</p></div>
     <div class="card">
       <form class="row" data-form="add-member">
         <label>اسمك <input name="name" required placeholder="اكتب اسمك"></label>
@@ -597,7 +597,7 @@ function viewEntry() {
       </form>
     </div>
     ${hasDemo() ? '<button class="btn ghost block" data-action="use-demo">أو افتح العائلة التجريبية</button>' : '<button class="btn ghost block" data-action="load-sample">أو جرّب العائلة التجريبية (3 سنوات)</button>'}
-    <p class="hint center">العائلة التجريبية منفصلة عن بياناتك، وتمسحها متى ما بغيت.</p>`;
+    <p class="hint center">العائلة التجريبية منفصلة عن بياناتك، ويمكنك مسحها في أي وقت.</p>`;
   }
   const m = member(db.currentMemberId);
   const d = ui.date;
@@ -632,7 +632,7 @@ function viewEntry() {
         <button type="button" class="chip" data-action="goto-settings">+ فرد</button>
       </div>
       ${sick ? `<p class="sick-note">🤒 هذا اليوم محسوب يوم مرض لـ ${esc(m.name)}</p>` : ''}
-      ${db.members.length === 1 ? '<p class="hint">💡 سجّلت نفسك؟ الحين أضف باقي أفراد عائلتك من زر «+ فرد» أو من ⚙️ الإعدادات.</p>' : ''}
+      ${db.members.length === 1 ? '<p class="hint">💡 أضف الآن بقية أفراد عائلتك من زر «+ فرد» أو من ⚙️ الإعدادات.</p>' : ''}
       ${memberSections().filter((s) => sectionFor(s, m.id)).map((s) => secCard(s, m.id)).join('')}
     </div>
     <p class="hint center">✓ يُحفظ كل تغيير تلقائيًا</p>
@@ -665,7 +665,7 @@ function fieldHtml(it, val) {
         </div></div>`;
     };
     return `<div class="field-block">${label}
-      <div class="tpicks">${part('from', '😴 نمت')}${part('to', '☀️ صحيت')}</div>
+      <div class="tpicks">${part('from', '😴 وقت النوم')}${part('to', '☀️ وقت الاستيقاظ')}</div>
       <div class="digital"><span class="digital-n">${digital(Analytics.rangeMinutes(val))}</span><span class="digital-l">ساعة ${esc(it.name)}<br><small>${clock12(val.from)} ← ${clock12(val.to)}</small></span>
         <button type="button" class="btn ghost sm" data-action="tr-clear" data-id="${esc(it.id)}">مسح</button></div>
     </div>`;
@@ -1091,21 +1091,21 @@ function dataSpacesHtml() {
   const demo = hasDemo();
   return `<section class="card">
     <h2>🗂️ بياناتك والعائلة التجريبية</h2>
-    <p class="hint">عندك مساحتين منفصلتين تمامًا: <b>بياناتك</b> الحقيقية، و<b>عائلة تجريبية</b> فيها 3 سنوات جاهزة عشان تجرب الملخصات. اللي تسويه في وحدة ما يأثر على الثانية. وكلها محفوظة في جوالك بس.</p>
+    <p class="hint">لديك مساحتان منفصلتان تمامًا: <b>بياناتك</b> الحقيقية، و<b>عائلة تجريبية</b> فيها بيانات 3 سنوات جاهزة لتجربة الملخصات. ما تفعله في إحداهما لا يؤثر على الأخرى، وكلتاهما محفوظة في جوالك فقط.</p>
     <div class="spaces">
       <div class="space-box ${space === 'mine' ? 'on' : ''}">
         <b>👤 بياناتي</b>
-        <span class="hint">${space === 'mine' ? 'أنت فيها الحين' : 'محفوظة كما هي'}</span>
+        <span class="hint">${space === 'mine' ? 'مفتوحة الآن' : 'محفوظة كما هي'}</span>
         ${space === 'mine' ? '' : '<button class="btn small" data-action="use-mine">الرجوع لبياناتي</button>'}
       </div>
       <div class="space-box ${space === 'demo' ? 'on' : ''}">
         <b>🧪 العائلة التجريبية</b>
-        <span class="hint">${space === 'demo' ? 'أنت فيها الحين' : demo ? 'محمّلة ومحفوظة' : 'غير محمّلة'}</span>
-        ${space === 'demo' ? '' : demo ? '<button class="btn small ghost" data-action="use-demo">افتحها</button>' : '<button class="btn small ghost" data-action="load-sample">حمّلها</button>'}
+        <span class="hint">${space === 'demo' ? 'مفتوحة الآن' : demo ? 'محمّلة ومحفوظة' : 'غير محمّلة'}</span>
+        ${space === 'demo' ? '' : demo ? '<button class="btn small ghost" data-action="use-demo">فتح</button>' : '<button class="btn small ghost" data-action="load-sample">تحميل</button>'}
       </div>
     </div>
     <div class="row" style="margin-top:10px">
-      ${demo ? '<button class="btn ghost small" data-action="load-sample">إعادة تحميل التجريبية من جديد</button><button class="btn danger small" data-action="clear-demo">مسح العائلة التجريبية</button>' : ''}
+      ${demo ? '<button class="btn ghost small" data-action="load-sample">إعادة تحميل العائلة التجريبية</button><button class="btn danger small" data-action="clear-demo">مسح العائلة التجريبية</button>' : ''}
       ${space === 'mine' ? '<button class="btn danger small" data-action="reset">مسح بياناتي</button>' : ''}
     </div>
   </section>`;
@@ -1134,7 +1134,7 @@ function viewSettings() {
     <div class="seg" role="radiogroup" aria-label="المظهر">
       ${THEMES.map(([k, v]) => `<button data-action="set-theme" data-theme="${k}" role="radio" aria-checked="${themePref === k}" class="${themePref === k ? 'active' : ''}">${v}</button>`).join('')}
     </div>
-    <p class="hint">«حسب الجهاز» يتبع إعداد جوالك تلقائيًا. وتقدر تبدّل بسرعة من زر ${effectiveTheme() === 'dark' ? '☀️' : '🌙'} أعلى الشاشة.</p>
+    <p class="hint">«حسب الجهاز» يتبع إعداد جوالك تلقائيًا، ويمكنك التبديل بسرعة من زر ${effectiveTheme() === 'dark' ? '☀️' : '🌙'} أعلى الشاشة.</p>
   </section>
 
   ${remindersHtml()}
@@ -1143,7 +1143,7 @@ function viewSettings() {
 
   <section class="card">
     <h2>💬 رأيك في سجل العائلة</h2>
-    <p class="hint">عندك اقتراح أو مشكلة؟ يفتح لك نموذج قصير. ما ينرسل معه أي شي من بيانات عائلتك، بس اسم الصفحة ورقم النسخة.</p>
+    <p class="hint">لديك اقتراح أو مشكلة؟ يفتح لك نموذجًا قصيرًا. لا يُرسل معه أي شيء من بيانات عائلتك، فقط اسم الصفحة ورقم النسخة.</p>
     <a class="btn block" href="${esc(feedbackUrl())}" target="_blank" rel="noopener noreferrer">راسل المبرمج</a>
     <p class="hint center">النسخة ${esc(versionLabel())}</p>
   </section>`;
@@ -1196,13 +1196,13 @@ function safetyCardsHtml() {
   const why = { import: 'قبل «استبدال الكل»', reset: 'قبل «مسح بياناتي»' };
   return (snap ? `<div class="card safety">
     <h2>↩️ نسخة تلقائية</h2>
-    <p class="hint">أخذناها ${why[snap.reason] || ''} · ${esc(fmt(snap.at))}</p>
-    <div class="row"><button class="btn small" data-action="undo-restore">رجّع بياناتي مثل ما كانت</button><button class="btn danger small" data-action="undo-dismiss">احذف النسخة</button></div>
+    <p class="hint">أُخذت ${why[snap.reason] || ''} · ${esc(fmt(snap.at))}</p>
+    <div class="row"><button class="btn small" data-action="undo-restore">استرجاع بياناتي</button><button class="btn danger small" data-action="undo-dismiss">حذف النسخة</button></div>
   </div>` : '')
   + (broken?.raw && !store.blocked ? `<div class="card safety">
     <h2>🧩 بيانات تالفة محفوظة على جنب</h2>
-    <p class="hint">من ${esc(fmt(broken.at))}. نزّلها وأرسلها لنا لو تبغى نحاول نرجّعها.</p>
-    <div class="row"><button class="btn small" data-action="dl-broken-old">⬇️ نزّلها</button><button class="btn danger small" data-action="broken-dismiss">احذفها</button></div>
+    <p class="hint">من ${esc(fmt(broken.at))}. يمكنك تنزيلها وإرسالها لنا لنحاول استرجاعها.</p>
+    <div class="row"><button class="btn small" data-action="dl-broken-old">⬇️ تنزيل</button><button class="btn danger small" data-action="broken-dismiss">حذف</button></div>
   </div>` : '')
   ;
 }
@@ -1218,9 +1218,9 @@ function viewShare() {
         <p class="hint">الفعاليات العائلية والجو تُضمَّن دائمًا لأنها مشتركة.</p>
       </div>
       <label>🔒 كلمة سر للملف (اختياري)
-        <input type="password" name="pass" autocomplete="new-password" maxlength="200" placeholder="اتركها فاضية لملف بدون كلمة سر">
+        <input type="password" name="pass" autocomplete="new-password" maxlength="200" placeholder="اتركها فارغة لملف بدون كلمة سر">
       </label>
-      <p class="hint">لو حطيت كلمة سر، الملف ما ينفتح إلا فيها. <b>لو نسيتها ما فيه أي طريقة ترجع الملف.</b></p>
+      <p class="hint">إذا وضعت كلمة سر، فلن يُفتح الملف إلا بها. <b>إذا نسيتها فلا توجد أي طريقة لفتح الملف.</b></p>
       <div class="row">
         <button class="btn" name="act" value="download">⬇️ ${window.Native?.isNative ? 'حفظ في التنزيلات' : 'تنزيل الملف'}</button>
         ${canShareFiles() ? '<button class="btn ghost" name="act" value="share">مشاركة</button>' : ''}
@@ -1255,8 +1255,8 @@ function exportData(ids = null) {
  *  يرجّع true لو انحفظ أو انفتحت المشاركة. */
 async function downloadFile(name, text, type = 'application/json') {
   if (window.Native?.isNative) {
-    try { await window.Native.saveToDownloads(name, text, type); toast(`انحفظ في التنزيلات: ${name}`); return true; } catch (e) { console.warn('التنزيلات', e); }
-    try { await window.Native.shareFile(name, text, 'سجل العائلة'); return true; } catch (e) { toast('ما قدرنا نحفظ الملف'); return false; }
+    try { await window.Native.saveToDownloads(name, text, type); toast(`تم الحفظ في التنزيلات: ${name}`); return true; } catch (e) { console.warn('التنزيلات', e); }
+    try { await window.Native.shareFile(name, text, 'سجل العائلة'); return true; } catch (e) { toast('تعذّر حفظ الملف'); return false; }
   }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name;
@@ -1267,7 +1267,7 @@ async function downloadFile(name, text, type = 'application/json') {
 /** نسخة احتياطية كاملة من اللي في الذاكرة الحين (تشتغل حتى لو الحفظ فاشل) */
 function downloadBackup() {
   const p = downloadFile(`family-tracker-${today()}.json`, JSON.stringify(exportData()));
-  if (!window.Native?.isNative) toast('نزّلنا نسخة احتياطية');
+  if (!window.Native?.isNative) toast('تم تنزيل نسخة احتياطية');
   return p;
 }
 
@@ -1278,14 +1278,14 @@ async function doExport(f, submitter) {
   let text = JSON.stringify(exportData(ids));
   let name = `family-tracker-${today()}.json`;
   if (pass) {
-    const again = await askPassword('أكّد كلمة السر', 'اكتبها مرة ثانية. لو نسيتها ما فيه أي طريقة ترجع الملف.');
+    const again = await askPassword('أكّد كلمة السر', 'اكتبها مرة أخرى. إذا نسيتها فلا توجد أي طريقة لفتح الملف.');
     if (again === null) return;
-    if (again !== pass) { toast('كلمة السر ما تطابقت، ما صدّرنا شي'); return; }
-    try { text = JSON.stringify(await encryptText(text, pass)); } catch (e) { toast('ما قدرنا نقفل الملف بكلمة السر'); return; }
+    if (again !== pass) { toast('كلمتا السر غير متطابقتين، ولم يتم التصدير'); return; }
+    try { text = JSON.stringify(await encryptText(text, pass)); } catch (e) { toast('تعذّر قفل الملف بكلمة السر'); return; }
     name = `family-tracker-${today()}-locked.json`;
   }
   if (submitter?.value === 'share') {
-    if (window.Native?.isNative) { window.Native.shareFile(name, text, 'بيانات سجل العائلة').catch(() => toast('ما انفتحت المشاركة')); return; }
+    if (window.Native?.isNative) { window.Native.shareFile(name, text, 'بيانات سجل العائلة').catch(() => toast('تعذّر فتح المشاركة')); return; }
     navigator.share({ files: [new File([text], name, { type: 'application/json' })], title: 'بيانات سجل العائلة' }).catch(() => {});
     return;
   }
@@ -1352,23 +1352,23 @@ async function doImport(f) {
   try { data = JSON.parse(await file.text()); } catch (e) { toast('الملف غير صالح'); return; }
   if (isLocked(data)) {
     for (let tries = 0; ; tries++) {
-      const pass = await askPassword('الملف مقفول بكلمة سر', tries ? 'كلمة السر غلط، جرّب مرة ثانية.' : 'اكتب كلمة السر اللي حطيتها وقت التصدير.');
+      const pass = await askPassword('الملف مقفول بكلمة سر', tries ? 'كلمة السر غير صحيحة، حاول مرة أخرى.' : 'اكتب كلمة السر التي وضعتها عند التصدير.');
       if (pass === null) return;
       let text;
-      try { text = await decryptText(data, pass); } catch (e) { toast('الملف تالف، وما غيّرنا شي في بياناتك'); return; }
+      try { text = await decryptText(data, pass); } catch (e) { toast('الملف تالف، ولم يتغيّر شيء في بياناتك'); return; }
       if (text === null) continue;
-      try { data = JSON.parse(text); } catch (e) { toast('الملف تالف، وما غيّرنا شي في بياناتك'); return; }
+      try { data = JSON.parse(text); } catch (e) { toast('الملف تالف، ولم يتغيّر شيء في بياناتك'); return; }
       break;
     }
   }
   if (data?.app !== 'family-tracker' || !Array.isArray(data.members) || !Array.isArray(data.items) || !Array.isArray(data.entries)) {
     toast('هذا ليس ملف بيانات من سجل العائلة'); return;
   }
-  try { data = sanitize(migrate(data)); } catch (e) { toast('الملف تالف، وما غيّرنا شي في بياناتك'); return; }
+  try { data = sanitize(migrate(data)); } catch (e) { toast('الملف تالف، ولم يتغيّر شيء في بياناتك'); return; }
   const entries = data.entries;
   if (f.get('mode') === 'replace') {
-    if (!data.members.length && !entries.length) { toast('الملف ما فيه بيانات، وما غيّرنا شي في بياناتك'); return; }
-    if (!confirm('سيتم استبدال كل البيانات الحالية بمحتوى الملف. بناخذ نسخة تلقائية قبل، وتقدر ترجعها من تبويب «المشاركة». متابعة؟')) return;
+    if (!data.members.length && !entries.length) { toast('الملف لا يحتوي على بيانات، ولم يتغيّر شيء في بياناتك'); return; }
+    if (!confirm('سيتم استبدال كل البيانات الحالية بمحتوى الملف. سنأخذ نسخة تلقائية قبلها، ويمكنك استرجاعها من تبويب «المشاركة». متابعة؟')) return;
     if (!protectBefore('import')) return;
     db = { ...data, currentMemberId: data.members[0]?.id || null };
   } else {
@@ -1595,7 +1595,7 @@ function loadSample() {
   try { localStorage.setItem(SPACE_KEY, 'demo'); } catch (e) { /* تجاهل */ }
   db = buildSample(); store.blocked = null; store.lastRaw = null; // مساحة التجربة تنكتب من جديد عمدًا
   ui.mode = 'month'; ui.month = today().slice(0, 7); ui.sumMember = 'all'; ui.date = today();
-  save({ force: true }); render(); toTop(); toast('حمّلنا عائلة تجريبية من 5 أفراد لـ 3 سنوات — بياناتك محفوظة لحالها');
+  save({ force: true }); render(); toTop(); toast('تم تحميل عائلة تجريبية من 5 أفراد لمدة 3 سنوات، وبياناتك محفوظة بشكل منفصل');
 }
 
 /* ---------- الأحداث ---------- */
@@ -1637,7 +1637,7 @@ document.addEventListener('click', (ev) => {
     case 'reminder-del-time': { const t = [...window.Native.reminders.times]; t.splice(Number(el.dataset.i), 1); updateReminders({ times: t }); break; }
     case 'reminder-day': {
       const d = Number(el.dataset.day); const days = new Set(window.Native.reminders.days || []);
-      if (days.has(d)) { if (days.size === 1) { toast('اختر يوم واحد على الأقل'); break; } days.delete(d); } else days.add(d);
+      if (days.has(d)) { if (days.size === 1) { toast('اختر يومًا واحدًا على الأقل'); break; } days.delete(d); } else days.add(d);
       updateReminders({ days: [...days] }); break;
     }
     case 'reminder-enable': window.Native.enableNotifications().then(() => window.Native.refreshReminders()).then(() => keepScroll(render)); break;
@@ -1681,44 +1681,44 @@ document.addEventListener('click', (ev) => {
     case 'use-demo': switchSpace('demo'); break;
     case 'use-mine': switchSpace('mine'); break;
     case 'backup-now': downloadBackup(); break;
-    case 'retry-save': if (save()) toast('انحفظ ✓'); break;
+    case 'retry-save': if (save()) toast('تم الحفظ ✓'); break;
     case 'dl-broken': {
       let raw = null;
       try { raw = localStorage.getItem(spaceKey()) || JSON.parse(localStorage.getItem(BROKEN_KEY))?.raw || null; } catch (e) { /* تجاهل */ }
-      if (raw) downloadFile(`family-tracker-broken-${today()}.txt`, raw, 'text/plain'); else toast('ما لقينا البيانات التالفة');
+      if (raw) downloadFile(`family-tracker-broken-${today()}.txt`, raw, 'text/plain'); else toast('لم نجد البيانات التالفة');
       break;
     }
     case 'start-fresh': {
       let kept = false;
       try { kept = !!JSON.parse(localStorage.getItem(BROKEN_KEY))?.raw; } catch (e) { /* تجاهل */ }
       const msg = kept
-        ? 'نبدأ من جديد؟ البيانات التالفة تبقى محفوظة على جنب، وتقدر تنزّلها بعدين من تبويب «المشاركة».'
-        : 'ما قدرنا نحفظ نسخة من البيانات التالفة، فبننزّلها لك ملف قبل ما نبدأ من جديد. موافق؟';
+        ? 'البدء من جديد؟ البيانات التالفة ستبقى محفوظة جانبًا، ويمكنك تنزيلها لاحقًا من تبويب «المشاركة».'
+        : 'تعذّر حفظ نسخة من البيانات التالفة، لذلك سننزّلها لك في ملف قبل البدء من جديد. موافق؟';
       if (!confirm(msg)) break;
       if (!kept) { try { const raw = localStorage.getItem(spaceKey()); if (raw) downloadFile(`family-tracker-broken-${today()}.txt`, raw, 'text/plain'); } catch (e) { /* تجاهل */ } }
       store.blocked = null;
-      if (save({ force: true })) { toast('بدأنا من جديد ✓'); render(); }
+      if (save({ force: true })) { toast('تم البدء من جديد ✓'); render(); }
       break;
     }
     case 'undo-restore':
-      if (confirm('نرجّع بياناتك مثل ما كانت قبل آخر استبدال أو مسح؟ أي شي سجّلته بعدها بيروح.')) restoreSnapshot();
+      if (confirm('استرجاع بياناتك كما كانت قبل آخر استبدال أو مسح؟ أي شيء سجّلته بعد ذلك سيُحذف.')) restoreSnapshot();
       break;
     case 'undo-dismiss':
-      if (confirm('نحذف النسخة التلقائية؟ بعدها ما تقدر ترجع لها.')) { try { localStorage.removeItem(UNDO_KEY); } catch (e) { /* تجاهل */ } render(); }
+      if (confirm('حذف النسخة التلقائية؟ لن تتمكن من الرجوع إليها بعد ذلك.')) { try { localStorage.removeItem(UNDO_KEY); } catch (e) { /* تجاهل */ } render(); }
       break;
     case 'dl-broken-old': {
-      try { const b = JSON.parse(localStorage.getItem(BROKEN_KEY)); if (b?.raw) downloadFile(`family-tracker-broken-${b.at.slice(0, 10)}.txt`, b.raw, 'text/plain'); } catch (e) { toast('ما لقينا البيانات التالفة'); }
+      try { const b = JSON.parse(localStorage.getItem(BROKEN_KEY)); if (b?.raw) downloadFile(`family-tracker-broken-${b.at.slice(0, 10)}.txt`, b.raw, 'text/plain'); } catch (e) { toast('لم نجد البيانات التالفة'); }
       break;
     }
     case 'broken-dismiss':
-      if (confirm('نحذف نسخة البيانات التالفة نهائيًا؟')) { try { localStorage.removeItem(BROKEN_KEY); } catch (e) { /* تجاهل */ } render(); }
+      if (confirm('حذف نسخة البيانات التالفة نهائيًا؟')) { try { localStorage.removeItem(BROKEN_KEY); } catch (e) { /* تجاهل */ } render(); }
       break;
     case 'clear-demo':
-      if (confirm('مسح العائلة التجريبية؟ بياناتك الشخصية ما راح تتأثر.')) clearDemo();
+      if (confirm('مسح العائلة التجريبية؟ لن تتأثر بياناتك الشخصية.')) clearDemo();
       break;
     case 'reset':
-      if (confirm('مسح كل بياناتك الشخصية (الأفراد والعناصر والسجلات)؟ بناخذ نسخة تلقائية قبل، وتقدر ترجعها من تبويب «المشاركة». العائلة التجريبية ما تتأثر.') && protectBefore('reset')) {
-        db = defaultData(); if (save()) toast('انمسحت بياناتك. تقدر ترجعها من تبويب «المشاركة»'); render();
+      if (confirm('مسح كل بياناتك الشخصية (الأفراد والعناصر والسجلات)؟ سنأخذ نسخة تلقائية قبلها، ويمكنك استرجاعها من تبويب «المشاركة». العائلة التجريبية لن تتأثر.') && protectBefore('reset')) {
+        db = defaultData(); if (save()) toast('تم مسح بياناتك، ويمكنك استرجاعها من تبويب «المشاركة»'); render();
       }
       break;
     case 'del-member': {
@@ -1766,7 +1766,7 @@ document.addEventListener('submit', (ev) => {
     const m = { id: uid(), name }; db.members.push(m);
     if (!db.currentMemberId) db.currentMemberId = m.id;
     const ok = save(); render();
-    if (ok) toast(db.members.length === 1 ? `أهلاً ${name} 👋 أضف باقي عائلتك من الإعدادات` : `تمت إضافة ${name}`);
+    if (ok) toast(db.members.length === 1 ? `أهلًا ${name} 👋 أضف بقية عائلتك من الإعدادات` : `تمت إضافة ${name}`);
   }
 });
 
@@ -1785,7 +1785,7 @@ document.addEventListener('change', (ev) => {
   if (t.dataset.reminder === 'time') {
     if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(t.value)) { keepScroll(render); return; }
     const times = [...window.Native.reminders.times]; times[Number(t.dataset.i)] = t.value;
-    updateReminders({ times }).then(() => toast(`التذكير الجاي: ${nextReminderText(window.Native.reminders?.next)}`));
+    updateReminders({ times }).then(() => toast(`التذكير القادم: ${nextReminderText(window.Native.reminders?.next)}`));
     return;
   }
   if (t.id === 'entryDate') { ui.date = t.value || today(); render(); }
