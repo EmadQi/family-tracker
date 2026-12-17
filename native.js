@@ -79,6 +79,17 @@
     if (color) P.Family.setWindowColor({ color }).catch(() => {});
   }
 
+  /* ---------- خط ثمانية (أندرويد بس) ----------
+     رخصته شخصية وما تسمح نرفع ملفاته في مكان عام، والمستودع عام. فملفاته ما تنحفظ في المستودع (.gitignore):
+     android.yml ينزلها وقت بناء APK ويتأكد من sha256. في الويب يبقى Tajawal. لو الملف ناقص يرجع لـ Tajawal لحاله. */
+  if (isNative) {
+    const face = (w, n) => `@font-face{font-family:'Thmanyah Sans';font-style:normal;font-weight:${w};font-display:swap;src:url(fonts/thmanyah-sans-${n}.woff2) format('woff2')}`;
+    const st = document.createElement('style');
+    st.textContent = face(400, 'Regular') + face(700, 'Bold');
+    document.head.appendChild(st);
+    document.documentElement.style.setProperty('--font', "'Thmanyah Sans', 'Tajawal', system-ui, sans-serif");
+  }
+
   const Native = { isNative, afterWrite, saveToDownloads, shareFile, onBack, setBars, build: '' };
   window.Native = Native;
 

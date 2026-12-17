@@ -33,9 +33,21 @@ jobs:
           cache: gradle
       - run: npm ci --no-audit --no-fund
       - name: نسخ ملفات الويب داخل مشروع أندرويد
+        run: npm run www
+      # خط ثمانية: رخصته شخصية وتمنع رفع ملفاته في مكان عام (والمستودع عام).
+      # فما نحطه في المستودع: ننزّله وقت البناء ونتأكد إنه نفس الملف بالضبط، ويدخل في APK بس (مثل جدولي)
+      - name: خط ثمانية
         run: |
-          npm run www
-          npx cap sync android
+          set -e
+          base=engdawood/thmanyah-font-web@4266a9d/fonts/thmanyah-sans/woff2
+          get() {
+            curl -sfL --retry 3 -o "www/fonts/thmanyah-sans-$1.woff2" "https://raw.githubusercontent.com/${base/@//}/thmanyah-sans-$1.woff2" \
+              || curl -sfL --retry 3 -o "www/fonts/thmanyah-sans-$1.woff2" "https://cdn.jsdelivr.net/gh/$base/thmanyah-sans-$1.woff2"
+          }
+          get Regular; get Bold
+          echo "5bb4fa412273ca31d5c7a165191568b099069cb74bf1fc1dfcdc6a3c2a97552e  www/fonts/thmanyah-sans-Regular.woff2
+          90f7c5b4c796e102eee70e20a9346fe680c8bfe38289932b5e94290d9f150fb7  www/fonts/thmanyah-sans-Bold.woff2" | sed 's/^ *//' | sha256sum -c
+      - run: npx cap sync android
       - id: ver
         name: رقم النسخة (version.json + عدد الـ commits، يزيد دائمًا)
         run: |

@@ -108,7 +108,9 @@ await step('يفتح كتطبيق أندرويد مع كل الإضافات وا
   for (const x of ['App', 'Filesystem', 'Share', 'SystemBars', 'Family']) assert.ok(p.includes(x), `ناقص ${x}`);
   assert.equal(await js(`location.origin`), 'https://localhost');
   assert.match(await js(`versionLabel()`), /^v[\d.]+ \(أندرويد [\d.]+\)$/);
-  assert.equal(await js(`document.fonts.ready.then(() => document.fonts.check('16px Tajawal'))`), true, 'خط Tajawal ما تحمّل');
+  // خط ثمانية (ينزل وقت البناء) هو خط التطبيق، وينرسم فعلًا (مو الخط البديل)
+  assert.match(await js(`getComputedStyle(document.body).fontFamily`), /^"?Thmanyah Sans/);
+  assert.equal(await js(`document.fonts.load('700 16px "Thmanyah Sans"', 'سجل').then((f) => f.length > 0 && document.fonts.check('700 16px "Thmanyah Sans"', 'سجل'))`), true, 'خط ثمانية ما تحمّل');
   // ما فيه أي طلب لسيرفر برا التطبيق (الخطوط كانت من Google)
   const outside = await js(`performance.getEntriesByType('resource').map((r) => r.name).filter((u) => !u.startsWith('https://localhost'))`);
   assert.deepEqual(outside, []);
