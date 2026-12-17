@@ -335,8 +335,9 @@ await step('التذكير: يتفعّل من الإعدادات، ما ينبّ
   await js(`(() => { ui.tab = 'settings'; render(); return true; })()`);
   adb('shell', 'am', 'start', '-a', 'io.github.emadqi.familytracker.OPEN_TODAY', '-n', `${PKG}/.MainActivity`);
   await until('فتح تسجيل اليوم', () => js(`ui.tab === 'entry' && ui.date === today()`), 20_000);
-  // تحديث التطبيق يمسح المنبّهات، وأندرويد يرجّعها لحالها (بدون ما ينفتح التطبيق)
-  kill();
+  // تحديث التطبيق يمسح المنبّهات، وأندرويد يرجّعها لحالها (بدون ما ينفتح التطبيق).
+  // بدون force-stop قبل: «إيقاف إجباري» يشيل منبّهات التطبيق ويوقف وصول التنبيهات له لين ينفتح، والتحديث العادي ما يسويه
+  ws?.close();
   adb('install', '-r', APK);
   await until('رجع المنبّه بعد التحديث', () => pendingAlarm(), 30_000);
   launch();
