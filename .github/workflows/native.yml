@@ -56,6 +56,9 @@ jobs:
           mkdir -p ../out
           cp app/build/outputs/apk/debug/app-debug.apk ../out/family-tracker-debug.apk
           cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk ../out/family-tracker-tests.apk
+          # ملفات تجربة الاستيراد على الجوال (بيانات تجريبية، مو حقيقية)
+          gunzip -c app/src/test/resources/demo.json.gz > ../out/تجربة-العائلة-التجريبية.json
+          cp app/src/test/resources/locked.json ../out/تجربة-مقفول-بكلمة-سر.json
           if [ -n "${KEYSTORE_FILE:-}" ]; then
             cp app/build/outputs/apk/release/app-release.apk ../out/family-tracker.apk
             "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs ../out/family-tracker.apk
