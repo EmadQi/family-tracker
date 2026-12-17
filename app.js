@@ -1230,7 +1230,8 @@ function viewShare() {
   <div class="card">
     <h2>📥 استيراد</h2>
     <form data-form="import" class="stack-form">
-      <label>ملف البيانات (JSON) <input type="file" name="file"${window.Native?.isNative ? '' : ' accept=".json,application/json"'} required></label>
+      <span class="hint">ملف البيانات (JSON)</span>
+      <label class="filepick"><input type="file" name="file"${window.Native?.isNative ? '' : ' accept=".json,application/json"'}><span class="btn ghost small">📄 اختيار ملف</span><span class="filename">لم يتم اختيار ملف</span></label>
       <div class="members-strip wrap">
         <label class="chip check"><input type="radio" name="mode" value="merge" checked>دمج مع الحالية</label>
         <label class="chip check"><input type="radio" name="mode" value="replace">استبدال الكل</label>
@@ -1772,6 +1773,10 @@ document.addEventListener('submit', (ev) => {
 
 document.addEventListener('change', (ev) => {
   const t = ev.target;
+  if (t.matches?.('.filepick input[type=file]')) {
+    t.parentElement.querySelector('.filename').textContent = t.files?.[0]?.name || 'لم يتم اختيار ملف';
+    return;
+  }
   const entryForm = t.closest('form[data-form=entry]');
   if (entryForm && t.name?.startsWith('f_')) {
     // حفظ تلقائي للعنصر الذي تغيّر فقط، لصاحبه الصحيح (العائلة أو الفرد المختار)

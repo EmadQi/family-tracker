@@ -132,6 +132,7 @@ test('استبدال الكل: نسخة تلقائية قبل، والتراجع
   fs.writeFileSync(file, JSON.stringify({ app: 'family-tracker', version: 5, members: [{ id: 'imp0001', name: 'من الملف' }], sections: [], items: [], entries: [] }));
   await page.click('#bottomnav [data-tab=share]');
   await page.setInputFiles('#view form[data-form=import] input[type=file]', file);
+  assert.equal(await page.textContent('#view .filepick .filename'), path.basename(file), 'اسم الملف المختار يظهر بالعربي بدل زر المتصفح');
   await page.check('#view input[name=mode][value=replace]');
   await page.click('#view form[data-form=import] button');
   await page.waitForTimeout(300);
