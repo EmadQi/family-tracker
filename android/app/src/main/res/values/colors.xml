@@ -5,6 +5,6 @@
     <color name="colorPrimary">#2E7D6B</color>
     <color name="colorPrimaryDark">#2E7D6B</color>
     <color name="colorAccent">#2E7D6B</color>
-    <!-- خلفية النافذة قبل ما تنرسم الصفحة (--surface في styles.css) -->
+    <!-- خلفية النافذة قبل ما تنرسم الصفحة (متغيّر surface في styles.css) -->
     <color name="window_bg">#FFFFFF</color>
 </resources>
