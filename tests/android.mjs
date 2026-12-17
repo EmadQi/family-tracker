@@ -309,7 +309,9 @@ await step('«راسل المبرمج» يفتح النموذج في متصفح 
   await js(`[...document.querySelectorAll('#view a.btn')].find((a) => a.textContent.includes('راسل المبرمج')).click(), true`, true);
   const out = await until('فتح المتصفح', () => !inApp() && adb('shell', 'dumpsys', 'activity', 'activities'));
   assert.match(out, /docs\.google\.com|chrome|browser/i);
-  // بدون -W: المتصفح في أول فتحة يثقّل المحاكي، و«am start -W» يعلّق أحيانًا (أندرويد 35)
+  // المتصفح في أول فتحة (أندرويد 35) يثقّل المحاكي ويمنع التطبيق يرجع قدّام: نقفله هو، ثم نفتح التطبيق بدون -W
+  const browser = top().match(/ u\d+ ([\w.]+)\//)?.[1];
+  if (browser && browser !== PKG) adb('shell', 'am', 'force-stop', browser);
   adb('shell', 'am', 'start', '-n', `${PKG}/.MainActivity`);
   await until('رجع التطبيق قدّام', () => inApp(), 90_000);
   await until('الرجوع', () => js(`!document.hidden`));
