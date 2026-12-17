@@ -10,17 +10,15 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import java.io.File
-import java.util.zip.GZIPInputStream
 
 /** ملفات الاختبار (نفس src/test/resources) وأدوات تفتح التطبيق من الصفر. */
 object TestFiles {
     val app: Context get() = InstrumentationRegistry.getInstrumentation().targetContext
     private val testCtx: Context get() = InstrumentationRegistry.getInstrumentation().context
 
-    fun text(name: String): String {
-        val s = testCtx.assets.open(name)
-        return (if (name.endsWith(".gz")) GZIPInputStream(s) else s).use { String(it.readBytes(), Charsets.UTF_8) }
-    }
+    /** أداة البناء تفك ملفات .gz في assets وتشيل الامتداد (demo.json.gz يصير demo.json). */
+    fun text(name: String): String =
+        testCtx.assets.open(name.removeSuffix(".gz")).use { String(it.readBytes(), Charsets.UTF_8) }
     fun data(name: String): FamilyData = Codec.sanitize(Json.parseToJsonElement(text(name)).jsonObject)
 
     /** ينسخ ملف الاختبار لمجلد التطبيق المؤقت (مكان يقدر التطبيق يقراه) ويرجّع مكانه. */
