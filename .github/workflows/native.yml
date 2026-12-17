@@ -1,0 +1,110 @@
+# التطبيق الأصلي (Kotlin و Jetpack Compose) في مجلد native.
+# مع كل رفع: يبني APK، ويشغّل اختبارات الملفات، ويختبر الحفظ والاستيراد على محاكي أندرويد 15 و17.
+# الملف للتجربة من صفحة Actions بس (ما ينزل في Releases لين يوم التبديل).
+name: التطبيق الأصلي
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: native-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: بناء APK واختبار الملفات
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: native
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+          cache-dependency-path: |
+            native/**/*.gradle.kts
+            native/gradle/wrapper/gradle-wrapper.properties
+      - name: أدوات أندرويد
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" > /dev/null
+      - name: رقم النسخة (عدد الـ commits، يزيد دائمًا)
+        run: echo "VERSION_CODE=$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
+      - id: key
+        name: مفتاح التوقيع
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/family-tracker.p12"
+            echo "KEYSTORE_FILE=$RUNNER_TEMP/family-tracker.p12" >> "$GITHUB_ENV"
+          else
+            echo "::warning::مفتاح التوقيع مو موجود في أسرار المستودع، فالنسخة للتجربة فقط"
+          fi
+      - name: البناء واختبارات الملفات وكلمة السر
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleDebugAndroidTest ${KEYSTORE_FILE:+assembleRelease}
+      - name: تجهيز الملفات
+        run: |
+          mkdir -p ../out
+          cp app/build/outputs/apk/debug/app-debug.apk ../out/family-tracker-debug.apk
+          cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk ../out/family-tracker-tests.apk
+          if [ -n "${KEYSTORE_FILE:-}" ]; then
+            cp app/build/outputs/apk/release/app-release.apk ../out/family-tracker.apk
+            "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs ../out/family-tracker.apk
+          fi
+          ls -l ../out
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: native-unit-tests
+          path: native/app/build/reports/tests
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        with:
+          name: native-apk
+          path: out
+          retention-days: 14
+
+  emulator:
+    name: اختبار على أندرويد (${{ matrix.api }})
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        api: ["35", "37.0"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: native-apk
+          path: apk
+      - name: تسريع المحاكي
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
+          script: bash native/tests/emulator.sh apk
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: native-test-output-${{ matrix.api }}
+          path: test-output
+          retention-days: 7
