@@ -7,7 +7,7 @@
 'use strict';
 
 const STORE_KEY = 'family-tracker-v1';
-const APP_VERSION = 'v0.9.8';
+const APP_VERSION = 'v0.10';
 // مساحتان منفصلتان تمامًا: بياناتك الشخصية، والعائلة التجريبية (لتجربة الملخصات بدون ما تختلط ببياناتك)
 const DEMO_KEY = 'family-tracker-demo';
 const SPACE_KEY = 'family-tracker-space';
@@ -17,89 +17,16 @@ const spaceKey = () => (space === 'demo' ? DEMO_KEY : STORE_KEY);
 // الملخصات الثلاثة — كل قسم يختار واحد منها
 const SUMMARIES = { illness: '🤒 المرض', fun: '🎉 الفعاليات والهوايات', general: '📋 النوم واليوميات' };
 
-/* ---------- تجربة المختبرين ---------- */
+/* ---------- رأيك (زر «راسل المبرمج» آخر الإعدادات) ---------- */
 // نموذج الملاحظات (Google Forms): الصفحة ورقم النسخة يتعبّون تلقائيًا
 const FEEDBACK_FORM = 'https://docs.google.com/forms/d/e/1FAIpQLSdvOKFbNUWjHcQXXaq5EDgVQpU_YyMqjJhCyNOdOpZ43vLfqQ/viewform';
 const FEEDBACK_FIELDS = { page: 'entry.1448504037', version: 'entry.919540342' };
-const TESTER_KEY = 'family-tracker-tester';
-const TASKS = [
-  'افتح تبويب «💡 الفكرة» واقرأ كيف يشتغل التطبيق، وبعدها حمّل العائلة التجريبية وتجوّل في الملخصات.',
-  'ارجع لبياناتك، أضف أفراد عائلتك، وسجّل فعالية عائلية اليوم ونوع يوم كل فرد.',
-  'سجّل نوم كل فرد (من – إلى)، وشوف النتيجة في ملخص «📋 النوم واليوميات».',
-  'من الإعدادات: أضف قسم جديد يهمك (مثل الرياضة أو القراءة)، واختر لمين (كل الأفراد أو فرد معيّن)، وخله في ملخص الفعاليات والهوايات عشان تحط له هدف 🎯.',
-  'جرّب زر «＋ إضافة» وأضف خيار جديد لقائمة (هواية، فيتامين، أو فعالية).',
-  'افتح الملخص اللي اخترته لقسمك الجديد: هل حققتوا الهدف؟ جرّب فرد واحد وبدّل بين شهري وسنوي.',
-  'آخر يوم: أرسل لنا رأيك العام 💬، وإذا ما تحتاج العائلة التجريبية امسحها من الإعدادات.',
-];
-/* مهام الأسبوع المتجددة: بعد أسبوع التجربة الأول، كل جمعة تطلع مجموعة جديدة (7 مهام، يوم لكل مهمة).
-   الأسبوع يبدأ الجمعة. بعد آخر مجموعة ترجع للأولى (لوب). لإضافة أسابيع: زد مجموعة في آخر القائمة. */
-const WEEKS_START = '2026-12-11'; // جمعة: بداية المجموعة الأولى
-const WEEK_SEEN_KEY = 'family-tracker-seen-week';
-const WEEKLY_TASKS = [
-  { title: '🤒 أسبوع الصحة', tasks: [
-    'سجّل صحة كل فرد اليوم، ولو أحد تعبان حدد الأعراض ونوع المرض.',
-    'سجّل الفيتامين أو الدواء اللي ياخذه أحد في البيت، ولو ما لقيته أضفه من «＋ إضافة».',
-    'سجّل حرارة الجسم لأي فرد قستها له، حتى لو كانت طبيعية.',
-    'افتح ملخص «🤒 المرض» وشوف تقويم الشهر: مين أكثر واحد مرض؟',
-    'في ملخص المرض اختر فرد واحد، وبدّل بين شهري وسنوي.',
-    'ارجع لأي يوم فات من الأسبوع وكمّل تسجيله لو ناقص.',
-    'أرسل لنا رأيك عن قسم الصحة من زر 💬.',
-  ] },
-  { title: '🎉 أسبوع الفعاليات', tasks: [
-    'سجّل فعالية عائلية اليوم، حتى لو كانت قعدة في البيت.',
-    'لو أحد غاب عن الفعالية، حدد مين غاب واكتب السبب في الملاحظات.',
-    'فعالية تسوونها كثير وما لقيتها في القائمة؟ أضفها من «＋ إضافة».',
-    'سجّل حالة الجو ودرجة حرارته اليوم.',
-    'افتح ملخص «🎉 الفعاليات والهوايات» وشوف مين أكثر واحد حضر.',
-    'في الرسم تحت أي عنصر، اضغط على شهر عشان تفتحه.',
-    'أرسل لنا رأيك 💬: وش الفعالية اللي تتمنى التطبيق يتابعها أكثر؟',
-  ] },
-  { title: '😴 أسبوع النوم', tasks: [
-    'سجّل نوم كل فرد (من – إلى).',
-    'سجّل نوع يوم كل فرد: دراسة، عمل، إجازة، أو ويكيند.',
-    'لو أحد غاب عن الدراسة أو العمل، سجّل غيابه.',
-    'افتح ملخص «📋 النوم واليوميات» وشوف متوسط ساعات النوم.',
-    'في الملخص اختر فرد واحد وشوف نومه هذا الشهر.',
-    'جرّب الوضع الليلي 🌙 من الزر فوق وسجّل نوم الليلة.',
-    'أرسل لنا رأيك 💬: هل تسجيل النوم سهل ولا يبي له تعديل؟',
-  ] },
-  { title: '🎯 أسبوع الهوايات والأهداف', tasks: [
-    'سجّل هوايات كل فرد اليوم.',
-    'هواية يحبها أحد في البيت وما هي في القائمة؟ أضفها من «＋ إضافة».',
-    'حط هدف لهواية، مثل القراءة 3 أيام بالأسبوع، من «🎯 حدد هدف» في الإعدادات.',
-    'سجّل الهوايات اليوم بعد، عشان يبان تقدمك في الهدف.',
-    'افتح ملخص «🎉 الفعاليات والهوايات» وشوف نسبة تحقيق الهدف.',
-    'بدّل الملخص بين شهري وكل الفترة وقارن.',
-    'أرسل لنا رأيك 💬: هل الأهداف واضحة ومفيدة؟',
-  ] },
-  { title: '🗂️ أسبوع قسمك الخاص', tasks: [
-    'من الإعدادات أضف قسم جديد يهمك، مثل القراءة أو القرآن أو الرياضة.',
-    'أضف عنصر في قسمك واختر نوعه: أيقونات، رقم، نعم/لا، أو وقت من – إلى.',
-    'سجّل في قسمك الجديد اليوم.',
-    'غيّر اسم أي عنصر أو قسم من الإعدادات لو تبي اسم أوضح.',
-    'اختر تحت أي ملخص يطلع قسمك.',
-    'افتح الملخص وشوف كيف طلع قسمك.',
-    'أرسل لنا رأيك 💬: وش القسم اللي تتمنى يكون جاهز في التطبيق؟',
-  ] },
-  { title: '📊 أسبوع المراجعة', tasks: [
-    'افتح الملخص على «كل الفترة» وشوف كم سجّلت من أول ما بديت.',
-    'ارجع للأسبوع اللي فات وكمّل أي يوم ناقص.',
-    'شوف تقويم الفعاليات للشهر: وش أكثر نوع فعالية عندكم؟',
-    'في ملخص المرض قارن بين الأفراد: مين أقل واحد مرض؟',
-    'احذف من الإعدادات أي عنصر ما تستخدمه، عشان تصير القوائم أخف.',
-    'افتح العائلة التجريبية وقارن ملخصاتها بملخصاتك، وبعدها ارجع لبياناتك.',
-    'أرسل لنا رأيك العام 💬 عن التطبيق بعد هالأسابيع.',
-  ] },
-];
-function testerState() {
-  try { const s = JSON.parse(localStorage.getItem(TESTER_KEY)); if (s && s.started) return s; } catch (e) { /* تخزين غير متاح */ }
-  return { started: null, seen: false, done: [] };
-}
-function saveTester(s) { try { localStorage.setItem(TESTER_KEY, JSON.stringify(s)); } catch (e) { /* تجاهل */ } }
+// مفاتيح قديمة من فترة المختبرين (مهام الأسبوع والنصايح والترحيب): تنمسح عند الفتح
+const OLD_KEYS = ['family-tracker-tester', 'family-tracker-seen-week', 'family-tracker-seen-version', 'family-tracker-tip'];
 const FAMILY = 'family'; // معرّف السجلات المشتركة للعائلة
 const TYPES = { multi: 'اختيار متعدد (أيقونات)', select: 'اختيار واحد', number: 'رقم', boolean: 'نعم / لا', timerange: 'وقت من – إلى', members: 'اختيار أفراد', text: 'نص (ملاحظات)' };
 const COLORS = ['#2E7D6B', '#8E24AA', '#1E88E5', '#F4511E', '#C9A227', '#D81B60', '#6D4C41', '#00897B'];
-const TAB_TITLES = { entry: 'التسجيل اليومي', summary: 'الملخص', guide: 'فكرة التطبيق', share: 'المشاركة والتصدير', settings: 'الإعدادات' };
+const TAB_TITLES = { entry: 'التسجيل اليومي', summary: 'الملخص', share: 'المشاركة والتصدير', settings: 'الإعدادات' };
 const WEEKDAYS = ['س', 'ح', 'ن', 'ث', 'ر', 'خ', 'ج']; // الأسبوع يبدأ السبت
 
 const DAY_TYPES = ['🎒 دراسة', '💼 عمل', '🏖️ إجازة', '🛋️ ويكيند'];
@@ -477,8 +404,6 @@ const itemFor = (it, memberId) => !it.memberId || it.memberId === memberId;
 const itemScopeLabel = (it) => (it.memberId && member(it.memberId) ? `👤 خاص بـ ${member(it.memberId).name}` : '');
 const scopeLabel = (s) => (s.scope === 'family' ? '🏠 مشترك للعائلة' : s.memberId && member(s.memberId) ? `👤 خاص بـ ${member(s.memberId).name}` : '👤 لكل الأفراد');
 /** الأهداف للفعاليات والهوايات فقط: عناصر الأقسام اللي تظهر في ملخص الفعاليات والهوايات */
-const sectionCanGoal = (s) => s?.summary === 'fun';
-const canGoal = (it) => !!goalKindOf(it.type) && sectionCanGoal(section(it.sectionId));
 const ownerOf = (it) => (isFamilyItem(it) ? FAMILY : db.currentMemberId);
 const entryFor = (memberId, date, itemId) => db.entries.find((e) => e.memberId === memberId && e.date === date && e.itemId === itemId);
 const colorOf = (id) => COLORS[Math.max(0, db.members.findIndex((m) => m.id === id)) % COLORS.length];
@@ -551,8 +476,6 @@ if (darkQuery) {
 }
 
 /** التطبيق مفتوح من الشاشة الرئيسية (مو داخل المتصفح)؟ */
-const isStandalone = () => { try { return window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true; } catch (e) { return false; } };
-const isIOS = () => /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 /* ---------- العرض ---------- */
 function render() {
@@ -561,155 +484,31 @@ function render() {
   if (ui.sumMember !== 'all' && !member(ui.sumMember)) ui.sumMember = 'all';
 
   $('#tb-title').textContent = TAB_TITLES[ui.tab];
-  $('#tb-actions').innerHTML = `<a class="iconbtn fb" href="${esc(feedbackUrl())}" target="_blank" rel="noopener" title="أرسل ملاحظة" aria-label="أرسل ملاحظة">💬</a>`
-    + (effectiveTheme() === 'dark'
+  if (!TAB_TITLES[ui.tab]) ui.tab = 'entry';
+  $('#tb-actions').innerHTML = (effectiveTheme() === 'dark'
       ? '<button class="iconbtn" data-action="toggle-theme" title="الوضع النهاري" aria-label="التبديل للوضع النهاري">☀️</button>'
-      : '<button class="iconbtn" data-action="toggle-theme" title="الوضع الليلي" aria-label="التبديل للوضع الليلي">🌙</button>')
-    + (ui.tab === 'entry' && db.members.length ? '<button class="iconbtn" data-action="open-add-item" title="إضافة عنصر جديد" aria-label="إضافة عنصر جديد">＋</button>' : '');
+      : '<button class="iconbtn" data-action="toggle-theme" title="الوضع الليلي" aria-label="التبديل للوضع الليلي">🌙</button>');
   document.querySelectorAll('#bottomnav button').forEach((b) => b.classList.toggle('active', b.dataset.tab === ui.tab));
-  const html = ui.tab === 'entry' ? viewEntry() : ui.tab === 'summary' ? viewSummary() : ui.tab === 'guide' ? viewGuide() : ui.tab === 'share' ? viewShare() : viewSettings();
+  const html = ui.tab === 'entry' ? viewEntry() : ui.tab === 'summary' ? viewSummary() : ui.tab === 'share' ? viewShare() : viewSettings();
   const banner = space === 'demo' ? `<div class="demo-banner"><span>🧪 أنت في <b>العائلة التجريبية</b> — بياناتك محفوظة لحالها</span><button class="btn small" data-action="use-mine">رجوع لبياناتي</button></div>` : '';
   $('#view').innerHTML = `<div class="view-inner">${banner}${html}</div>`;
   renderSaveBar();
 }
 const toTop = () => $('#view').scrollTo({ top: 0, behavior: 'smooth' });
+const keepScroll = (fn) => { const y = $('#view').scrollTop; fn(); $('#view').scrollTop = y; };
 
-/** اسم الصفحة الحالية بالعربي — يُرسل مع الملاحظة حتى نعرف وين كان المختبر. */
+/** اسم الصفحة الحالية بالعربي، ينرسل مع الملاحظة */
 function pageLabel() {
-  const tabs = { entry: 'صفحة اليوم', summary: 'الملخص', guide: 'فكرة التطبيق', share: 'المشاركة', settings: 'الإعدادات' };
+  const tabs = { entry: 'صفحة اليوم', summary: 'الملخص', share: 'المشاركة', settings: 'الإعدادات' };
   const views = { illness: 'المرض', fun: 'الفعاليات والهوايات', general: 'النوم واليوميات' };
   return ui.tab === 'summary' ? `${tabs.summary} - ${views[ui.view]}` : tabs[ui.tab];
 }
 const feedbackUrl = () => `${FEEDBACK_FORM}?usp=pp_url&${FEEDBACK_FIELDS.page}=${encodeURIComponent(pageLabel())}&${FEEDBACK_FIELDS.version}=${encodeURIComponent(APP_VERSION)}`;
 
-/** رقم يوم التجربة (1–7) من أول فتح للتطبيق. */
-function testerDay(s) {
-  if (!s.started) return 1;
-  return Math.max(1, Math.round((toDate(today()) - toDate(s.started)) / 86400000) + 1);
-}
-
-/** رقم أسبوع المهام المتجددة (يبدأ كل جمعة) ورقم اليوم فيه (الجمعة = 1). */
-function weekInfo() {
-  const days = Math.max(0, Math.round((toDate(today()) - toDate(WEEKS_START)) / 86400000));
-  return { week: Math.floor(days / 7), day: (days % 7) + 1 };
-}
-/** المهام المعروضة الآن: أسبوع التجربة الأول للمستخدم الجديد، وبعده مجموعة الأسبوع اللي تتجدد كل جمعة. */
-function currentTasks() {
-  const s = testerState();
-  const tday = testerDay(s);
-  if (tday <= TASKS.length) return { trial: true, title: 'تجربة الأسبوع الأول', list: TASKS, day: tday, done: s.done };
-  const { week, day } = weekInfo();
-  const set = WEEKLY_TASKS[week % WEEKLY_TASKS.length];
-  return { trial: false, week, title: set.title, list: set.tasks, day, done: s.weekId === week ? (s.weekDone || []) : [] };
-}
-
-/** بطاقة مهمة اليوم أعلى صفحة اليوم. */
-function testerCard() {
-  const c = currentTasks();
-  const idx = Math.min(c.day, c.list.length) - 1;
-  return `<details class="tester" ${ui.testerOpen ? 'open' : ''}>
-    <summary data-action="toggle-tester">
-      <span class="tester-ic">🧪</span>
-      <span class="grow"><b>${esc(c.title)} · مهمة اليوم ${c.day} من ${c.list.length}</b>
-        <span class="hint">${esc(c.list[idx])}</span></span>
-      <span class="badge muted">${c.done.length}/${c.list.length}</span>
-    </summary>
-    <ol class="tasks">${c.list.map((t, i) => `<li class="${i === idx ? 'now' : ''}">
-      <label class="check"><input type="checkbox" data-task="${i}" ${c.done.includes(i) ? 'checked' : ''}> <span>${esc(t)}</span></label></li>`).join('')}</ol>
-    ${c.trial ? '' : '<p class="hint">تتجدد المهام كل جمعة 🗓️</p>'}
-    <a class="btn ghost small" href="${esc(feedbackUrl())}" target="_blank" rel="noopener">💬 أرسل ملاحظة</a>
-  </details>`;
-}
-
-/* تنبيه «الجديد في التحديث»: يظهر مرة وحدة لكل نسخة، للي استخدم التطبيق قبل (مو أول مرة) */
-const SEEN_VERSION_KEY = 'family-tracker-seen-version';
-const WHATS_NEW = [
-  ['🛡️', '<b>حماية بياناتك:</b> لو صار أي خطأ في الحفظ يطلع شريط أحمر واضح فيه «إعادة المحاولة» و«نسخة احتياطية»، وما يختفي لين ينحل.'],
-  ['↩️', '<b>تراجع:</b> قبل «استبدال الكل» في الاستيراد أو «مسح بياناتي» ناخذ نسخة تلقائية، وتقدر ترجعها من تبويب «📤 المشاركة».'],
-  ['🪟', 'لو فتحت التطبيق في أكثر من نافذة، ما تمسح وحدة شغل الثانية.'],
-];
-/* نصايح المختبرين: كل ما يفتح الصفحة أو يحدّثها تطلع النصيحة اللي بعدها، وبعد الأخيرة ترجع للأولى (لوب) */
-const TIP_KEY = 'family-tracker-tip';
-const TIPS = [
-  '📲 <b>أضف التطبيق للشاشة الرئيسية:</b> في الآيفون من زر المشاركة في Safari، وفي أندرويد من قائمة Chrome، اختر «إضافة إلى الشاشة الرئيسية». في الآيفون صدّر بياناتك أول واستوردها داخل التطبيق، لأن له تخزين منفصل عن Safari.',
-  '🕶️ <b>لا تستخدم التصفح الخفي:</b> في التصفح الخفي (Private) تنمسح بياناتك أول ما تقفل النافذة.',
-  '🌐 <b>خلك على نفس المتصفح:</b> بياناتك محفوظة في المتصفح اللي سجلت فيه بس. لو فتحت الرابط من متصفح أو جهاز ثاني ما بتلقاها، إلا إذا نقلتها بالتصدير والاستيراد.',
-  '⏱️ <b>سجّل أول بأول:</b> دقيقة وحدة آخر اليوم تكفي، والملخص يطلع أدق كل ما سجلت يوميًا.',
-  '＋ <b>القوائم تتغير على كيفك:</b> ما لقيت الهواية أو الفعالية اللي تبيها؟ اضغط «＋ إضافة» وأضفها للقائمة.',
-  '🎯 <b>حط هدف للفعاليات والهوايات:</b> مثلًا رياضة 3 أيام بالأسبوع، والملخص يحسب لك كم مرة حققته.',
-  '🗂️ <b>سوّ قسمك الخاص:</b> من الإعدادات أضف قسم يهمك، مثل القراءة أو القرآن أو الرياضة، واختر لمين ونوع ملخصه.',
-  '📊 <b>قارن الأوقات:</b> في الملخص اختر فرد واحد، وبدّل بين شهري وسنوي عشان تشوف الأنماط.',
-  '😴 <b>سجّل النوم من – إلى:</b> التطبيق يحسب المدة بنفسه، وتشوف النتيجة في «النوم واليوميات».',
-  '🧪 <b>العائلة التجريبية منفصلة عن بياناتك:</b> جرّب فيها براحتك، وامسحها من الإعدادات إذا ما تحتاجها.',
-  '💬 <b>رأيك يفرق:</b> أي شي يضايقك أو فكرة تخطر لك، اضغط 💬 فوق. أغلب التحديثات طلعت من ملاحظاتكم 🙏',
-];
-/** رقم نصيحة هذي الزيارة: نزيده مرة وحدة مع كل فتح للصفحة */
-const tipIndex = (() => {
-  try {
-    const last = Number(localStorage.getItem(TIP_KEY));
-    const i = Number.isInteger(last) && localStorage.getItem(TIP_KEY) !== null ? (last + 1) % TIPS.length : 0;
-    localStorage.setItem(TIP_KEY, String(i)); return i;
-  } catch (e) { return Math.floor(Math.random() * TIPS.length); }
-})();
-function tipCard() {
-  if (ui.tipHidden) return '';
-  return `<div class="tip-card"><div><b>💡 نصيحة</b> <span class="hint">${tipIndex + 1} من ${TIPS.length}</span><p>${TIPS[tipIndex]}</p></div>
-    <button class="iconbtn sm" data-action="hide-tip" title="إخفاء" aria-label="إخفاء النصيحة">✕</button></div>`;
-}
-function openWhatsNew() {
-  modal(`<div class="dialog welcome" role="dialog" aria-label="الجديد في التحديث">
-    <div class="welcome-ic">🆕</div>
-    <h2>الجديد في التحديث ${APP_VERSION}</h2>
-    <ul class="welcome-list">${WHATS_NEW.map(([ic, t]) => `<li>${ic} ${t}</li>`).join('')}</ul>
-    <button class="btn ghost block" data-action="whatsnew-backup">📤 خذ نسخة احتياطية</button>
-    <div class="actions">
-      <button class="btn ghost" data-action="whatsnew-guide">شوف تبويب الفكرة</button>
-      <button class="btn" data-action="close-modal-btn">تمام</button>
-    </div>
-  </div>`);
-}
-
-/** تنبيه مهام الأسبوع الجديدة: يطلع مرة وحدة كل جمعة (أو أول فتح بعدها). */
-function openWeekNotice() {
-  const c = currentTasks();
-  modal(`<div class="dialog welcome" role="dialog" aria-label="مهام الأسبوع الجديدة">
-    <div class="welcome-ic">🗓️</div>
-    <h2>مهام الأسبوع الجديدة: ${esc(c.title)}</h2>
-    <p>كل جمعة تتجدد المهام. مهمة وحدة لكل يوم، وتلقاها أعلى صفحة «اليوم».</p>
-    <ol class="welcome-list">${c.list.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>
-    <div class="actions">
-      <button class="btn" data-action="week-start">يلا نبدأ</button>
-    </div>
-  </div>`);
-}
-function markWeekSeen() { try { localStorage.setItem(WEEK_SEEN_KEY, String(weekInfo().week)); } catch (e) { /* تجاهل */ } }
-
-/** شاشة الترحيب: تظهر أول مرة فقط، وتنفتح مرة ثانية من الإعدادات. */
-function openWelcome() {
-  modal(`<div class="dialog welcome" role="dialog" aria-label="أهلاً بك">
-    <div class="welcome-ic">👨‍👩‍👧‍👦</div>
-    <h2>أهلاً بك في تجربة «سجل العائلة»</h2>
-    <p>تطبيق يساعدك تتابع يوم عائلتك: <b>الفعاليات العائلية</b> والجو، و<b>يوم كل فرد</b> (صحته ونومه وهواياته)، وتشوف الأنماط في الملخص.</p>
-    <ul class="welcome-list">
-      <li>👨‍👩‍👧 ابدأ بإضافة نفسك، وبعدها أضف باقي أفراد عائلتك من ⚙️ الإعدادات.</li>
-      <li>💡 تبويب «الفكرة» يشرح كيف تبني التطبيق على كيفك: أقسامك وعناصرك وأهدافك.</li>
-      <li>🧪 التجربة أسبوع: كل يوم مهمة صغيرة تطلع لك أعلى صفحة «اليوم».</li>
-      <li>💬 أي مشكلة أو فكرة؟ اضغط زر 💬 في الأعلى في أي وقت.</li>
-      <li>🔒 بياناتك تنحفظ في جوالك بس، ولا توصل لأحد. ونرجو ما تكتب معلومات صحية حقيقية.</li>
-    </ul>
-    <div class="actions">
-      <button class="btn ghost" data-action="welcome-sample">جرّب العائلة التجريبية</button>
-      <button class="btn" data-action="welcome-start">يلا نبدأ</button>
-    </div>
-    <p class="hint center">النسخة ${APP_VERSION}</p>
-  </div>`);
-}
-const keepScroll = (fn) => { const y = $('#view').scrollTop; fn(); $('#view').scrollTop = y; };
-
 /* --- التسجيل اليومي --- */
 function viewEntry() {
   if (!db.members.length) {
-    return `${testerCard()}${tipCard()}<div class="emptystate"><div class="em">👨‍👩‍👧‍👦</div><h2>ابدأ بإضافة نفسك</h2><p>اكتب اسمك وابدأ. بعدها تقدر تضيف باقي أفراد عائلتك من ⚙️ الإعدادات، وتسجّل فعاليات العائلة وهوايات وصحة ونوم كل فرد.</p></div>
+    return `<div class="emptystate"><div class="em">👨‍👩‍👧‍👦</div><h2>ابدأ بإضافة نفسك</h2><p>اكتب اسمك وابدأ. بعدها تقدر تضيف باقي أفراد عائلتك من ⚙️ الإعدادات، وتسجّل فعاليات العائلة وهوايات وصحة ونوم كل فرد.</p></div>
     <div class="card">
       <form class="row" data-form="add-member">
         <label>اسمك <input name="name" required placeholder="اكتب اسمك"></label>
@@ -717,8 +516,7 @@ function viewEntry() {
       </form>
     </div>
     ${hasDemo() ? '<button class="btn ghost block" data-action="use-demo">أو افتح العائلة التجريبية</button>' : '<button class="btn ghost block" data-action="load-sample">أو جرّب العائلة التجريبية (3 سنوات)</button>'}
-    <p class="hint center">العائلة التجريبية منفصلة عن بياناتك، وتمسحها متى ما بغيت.</p>
-    ${isStandalone() && isIOS() ? '<div class="tip-card"><div><b>📲 عندك بيانات في Safari؟</b><p>في الآيفون، التطبيق من الشاشة الرئيسية له تخزين منفصل عن Safari. افتح الرابط في Safari وصدّر بياناتك من «📤 المشاركة»، وبعدها استوردها هنا من نفس التبويب.</p></div></div>' : ''}`;
+    <p class="hint center">العائلة التجريبية منفصلة عن بياناتك، وتمسحها متى ما بغيت.</p>`;
   }
   const m = member(db.currentMemberId);
   const d = ui.date;
@@ -727,11 +525,11 @@ function viewEntry() {
   const secCard = (s, owner) => {
     const items = itemsOf(s.id).filter((it) => owner === FAMILY || itemFor(it, owner));
     return `<div class="sec-card">
-      <div class="sec-head"><span>${esc(s.name)}</span><button type="button" class="btn ghost sm" data-action="open-add-item" data-section="${esc(s.id)}">+ عنصر</button></div>
+      <div class="sec-head"><span>${esc(s.name)}</span></div>
       <div class="sec-body">${items.length ? items.map((it) => fieldHtml(it, entryFor(owner, d, it.id)?.value)).join('') : '<p class="empty">لا توجد عناصر بعد.</p>'}</div>
     </div>`;
   };
-  return `${testerCard()}${tipCard()}
+  return `
   <div class="daynav">
     <button class="iconbtn" data-action="day-step" data-dir="-1" title="اليوم السابق" aria-label="اليوم السابق">▶</button>
     <div class="daynav-mid">
@@ -1122,7 +920,7 @@ function activitiesHtml(sections, scope, from, to, skip = new Set()) {
     const fam = isFamilyItem(it);
     const s = (fam ? familyStats : memberStats).get(it.id);
     const head = `<div class="act-head"><b>${esc(it.name)}</b>${itemBadges(it)}</div>`;
-    if (!s) return `<div class="act">${head}<p class="hint">لا توجد قيم مسجّلة في هذه الفترة.</p>${it.goal && canGoal(it) ? `<div class="hint">🎯 الهدف: ${esc(goalText(it))}</div>` : ''}</div>`;
+    if (!s) return `<div class="act">${head}<p class="hint">لا توجد قيم مسجّلة في هذه الفترة.</p></div>`;
     let body;
     if (it.type === 'boolean') body = `<div class="act-big"><b>${s.count}</b> يوم «نعم»</div>`;
     else if (it.type === 'number') body = `<div class="act-big"><b>${n1(s.avg)}</b> المتوسط</div><div class="hint">الأدنى ${n1(s.min)} · الأعلى ${n1(s.max)} · ${s.count} تسجيل</div>`;
@@ -1130,7 +928,7 @@ function activitiesHtml(sections, scope, from, to, skip = new Set()) {
     else if (it.type === 'members') body = `<div class="hint">${s.count} مرة</div>${barsHtml(s.top.map((x) => ({ ...x, value: member(x.value)?.name || '؟' })))}`;
     else if (it.type === 'text') body = `<div class="act-big"><b>${s.count}</b> يوم فيه ملاحظة</div>`;
     else body = `<div class="hint">${s.count} تسجيل</div>${barsHtml(s.top, 10)}`;
-    return `<div class="act">${head}${body}${goalHtml(it, fam ? [FAMILY] : owners, from, to)}${sparkHtml(it, fam ? [FAMILY] : owners)}</div>`;
+    return `<div class="act">${head}${body}${sparkHtml(it, fam ? [FAMILY] : owners)}</div>`;
   };
   return sections.filter(Boolean).map((sec) => {
     if (sec.memberId && !owners.includes(sec.memberId)) return '';
@@ -1207,71 +1005,6 @@ function periodsHtml(periods, showMember) {
     ${periods.length > LIMIT ? `<button class="btn ghost small" data-action="toggle-periods" style="margin-top:8px">${ui.showAllPeriods ? 'عرض أقل' : `عرض الكل (${periods.length})`}</button>` : ''}`;
 }
 
-/* --- 💡 فكرة التطبيق: شرح الأفكار للمختبرين --- */
-function viewGuide() {
-  const c = currentTasks();
-  return `
-  <section class="card guide">
-    <h2>💡 الفكرة باختصار</h2>
-    <p>«سجل العائلة» يسجّل كل يوم بجزأين:</p>
-    <div class="two">
-      <div><b>🏠 يوم العائلة</b><span>مشترك للكل: الفعاليات العائلية ومن غاب عنها، والجو.</span></div>
-      <div><b>👤 يوم كل فرد</b><span>لكل واحد: نوع يومه، صحته، نومه، وهواياته.</span></div>
-    </div>
-    <p>ومع الأيام، الملخص يطلع لك الأنماط: متى تمرضون؟ كم فعالية تسوون؟ كم ساعة تنامون؟</p>
-  </section>
-
-  <section class="card guide">
-    <h2>🧩 أنت اللي تبني التطبيق</h2>
-    <p>الأقسام والعناصر <b>مو ثابتة</b>. التطبيق مبني على أفكار، وأنت تحدد وش يهمك تتابعه:</p>
-    <ul>
-      <li><b>أضف قسم جديد</b> من الإعدادات، مثل: الرياضة، القراءة، الدراسة، الأكل الصحي.</li>
-      <li><b>اختر نوع كل عنصر:</b> أيقونات تختار منها، رقم، نعم/لا، وقت من–إلى، أفراد، أو ملاحظة.</li>
-      <li><b>زِد الخيارات بنفسك:</b> أي قائمة فيها زر «＋ إضافة» — هوايات، فعاليات، فيتامينات، أمراض…</li>
-    </ul>
-    <button class="btn ghost small" data-action="goto-settings">روح للإعدادات وأضف قسم</button>
-  </section>
-
-  <section class="card guide">
-    <h2>🎯 أهداف للفعاليات والهوايات</h2>
-    <p><b>المقياس</b> يجي من نوع العنصر (عدد مرات، رقم، مدة…). و<b>المعيار</b> هو الهدف اللي تحدده للفعاليات والهوايات، مثل:</p>
-    <ul>
-      <li>رياضة <b>3 أيام بالأسبوع</b> على الأقل.</li>
-      <li>طلعة عائلية <b>يوم بالأسبوع</b>.</li>
-      <li>قراءة <b>4 أيام بالأسبوع</b>.</li>
-    </ul>
-    <p class="hint">الهدف يتحدد لعناصر الأقسام اللي تظهر في ملخص ${SUMMARIES.fun}.</p>
-    <p>والملخص يحسب لك: <b>كم مرة حققتوا الهدف</b> ونسبته، ورسم لآخر 12 شهر.</p>
-  </section>
-
-  <section class="card guide">
-    <h2>📊 الملخصات الثلاثة</h2>
-    <ul class="sums">
-      <li><b>${SUMMARIES.illness}</b> أيام المرض وفتراته، والأعراض والأدوية والفيتامينات.</li>
-      <li><b>${SUMMARIES.fun}</b> الفعاليات العائلية والحضور، وهوايات كل فرد.</li>
-      <li><b>${SUMMARIES.general}</b> النوم ونوع اليوم والجو، وأي قسم يناسبه.</li>
-    </ul>
-    <p>لما تضيف قسم جديد <b>تختار هو تحت أي ملخص يطلع</b>، وتقدر تغيّر رأيك بعدين.</p>
-  </section>
-
-  <section class="card guide">
-    <h2>🧪 العائلة التجريبية</h2>
-    <p>عشان تشوف الملخصات مليانة من أول يوم، حمّل <b>عائلة تجريبية</b> فيها 5 أفراد و3 سنوات. تنحفظ <b>منفصلة تمامًا</b> عن بياناتك، وتمسحها متى ما بغيت.</p>
-    <div class="row">
-      ${space === 'demo' ? '<button class="btn small" data-action="use-mine">رجوع لبياناتي</button>' : hasDemo() ? '<button class="btn small" data-action="use-demo">افتح العائلة التجريبية</button>' : '<button class="btn small" data-action="load-sample">حمّل العائلة التجريبية</button>'}
-      ${hasDemo() ? '<button class="btn danger small" data-action="clear-demo">امسح التجريبية</button>' : ''}
-    </div>
-  </section>
-
-  <section class="card guide">
-    <h2>🗓️ مهام الأسبوع: ${esc(c.title)} (اليوم ${c.day} من ${c.list.length})</h2>
-    <ol class="tasks">${c.list.map((t, i) => `<li class="${i === c.day - 1 ? 'now' : ''}"><label class="check"><input type="checkbox" data-task="${i}" ${c.done.includes(i) ? 'checked' : ''}> <span>${esc(t)}</span></label></li>`).join('')}</ol>
-    ${c.trial ? '' : '<p class="hint">تتجدد المهام كل جمعة.</p>'}
-    <a class="btn block" href="${esc(feedbackUrl())}" target="_blank" rel="noopener">💬 أرسل ملاحظتك</a>
-    <p class="hint center">النسخة ${APP_VERSION}</p>
-  </section>`;
-}
-
 /** بطاقة البيانات: بياناتك والعائلة التجريبية منفصلتين، مع التبديل والتحميل والمسح. */
 function dataSpacesHtml() {
   const demo = hasDemo();
@@ -1313,44 +1046,7 @@ function viewSettings() {
     </form>
   </section>
 
-  <section class="card">
-    <h2>الأقسام والعناصر</h2>
-    <div class="explain-box">
-      <p><span class="badge muted">🏠 مشترك للعائلة</span> يُسجَّل مرة واحدة في اليوم للعائلة كلها (مثل الفعاليات والجو).</p>
-      <p><span class="badge muted">👤 لكل الأفراد</span> يُسجَّل لكل فرد على حدة (مثل الصحة والنوم والهوايات).</p>
-      <p><span class="badge muted">👤 خاص بفرد</span> يظهر لفرد واحد بس (مثل دراسة ولد معيّن).</p>
-      <p>🎯 <b>الأهداف</b> للفعاليات والهوايات: تقدر تحدد هدف لعناصر الأقسام اللي تظهر في ملخص ${SUMMARIES.fun}.</p>
-      <p>${SICK_BADGE} إذا سُجّلت أي قيمة في هذا العنصر لفرد، يُحسب ذلك اليوم <b>يوم مرض</b> له في ملخص المرض. مثل: الأعراض ونوع المرض وزيارة الطبيب. أما الأدوية والفيتامينات فليست علامة مرض.</p>
-    </div>
-    ${db.sections.map((s) => `
-      <div class="list-row section-row">
-        <input type="text" value="${esc(s.name)}" data-rename="section" data-id="${esc(s.id)}" style="font-weight:700">
-        <span class="badge muted">${esc(scopeLabel(s))}</span>
-        ${s.isDefault ? `<span class="badge muted">يظهر في: ${SUMMARIES[s.summary]}</span>` : `<label class="inline">يظهر في <select data-secsum="${esc(s.id)}">${Object.entries(SUMMARIES).map(([k, v]) => `<option value="${k}" ${s.summary === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`}
-        ${s.isDefault ? '' : `<button class="btn danger small" data-action="del-section" data-id="${esc(s.id)}">حذف القسم</button>`}
-        <button class="btn ghost small" data-action="open-add-item" data-section="${esc(s.id)}">+ عنصر</button>
-      </div>
-      <div class="list nested">
-        ${itemsOf(s.id).map((it) => `<div class="list-row">
-          <input type="text" value="${esc(it.name)}" data-rename="item" data-id="${esc(it.id)}">
-          <span class="badge muted">${TYPES[it.type]}${it.options.length ? ': ' + esc(it.options.join('، ')) : ''}</span>
-          ${itemScopeLabel(it) ? `<span class="badge muted">${esc(itemScopeLabel(it))}</span>` : ''}
-          ${s.scope === 'family' ? '' : `<div class="switches"><label class="switch"><input type="checkbox" data-flag="sickIndicator" data-id="${esc(it.id)}" ${it.sickIndicator ? 'checked' : ''}><span class="track"></span>🤒 علامة مرض</label></div>`}
-          ${!canGoal(it) ? '' : `<button class="btn ghost small" data-action="open-goal" data-id="${esc(it.id)}">🎯 ${it.goal ? esc(goalText(it)) : 'حدد هدف'}</button>`}
-          ${it.isDefault ? '' : `<button class="btn danger small" data-action="del-item" data-id="${esc(it.id)}">حذف</button>`}
-        </div>`).join('') || '<p class="hint">لا توجد عناصر.</p>'}
-      </div>`).join('')}
-    <form class="add-section" data-form="add-section">
-      <h3>➕ قسم جديد</h3>
-      <p class="hint">أنت تحدد وش تتابع: رياضة، قراءة، دراسة، أكل صحي… وتختار لمين: لكل الأفراد، للعائلة كلها مرة وحدة، أو لفرد معيّن. لو تبي تحط له هدف 🎯، خله يظهر في ملخص ${SUMMARIES.fun}.</p>
-      <div class="row">
-        <label>اسم القسم <input name="name" required maxlength="60" placeholder="مثال: الرياضة"></label>
-        <label>لمين؟ <select name="scope"><option value="member">👤 لكل الأفراد</option><option value="family">🏠 مرة للعائلة كلها</option>${db.members.length ? `<optgroup label="فرد معيّن">${db.members.map((m) => `<option value="m:${esc(m.id)}">👤 ${esc(m.name)} بس</option>`).join('')}</optgroup>` : ''}</select></label>
-        <label>يظهر في ملخص <select name="summary">${Object.entries(SUMMARIES).map(([k, v]) => `<option value="${k}" ${k === 'general' ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
-      </div>
-      <button class="btn block">إضافة القسم</button>
-    </form>
-  </section>
+  ${customSectionsHtml()}
 
   <section class="card">
     <h2>🌓 المظهر</h2>
@@ -1360,17 +1056,29 @@ function viewSettings() {
     <p class="hint">«حسب الجهاز» يتبع إعداد جوالك تلقائيًا. وتقدر تبدّل بسرعة من زر ${effectiveTheme() === 'dark' ? '☀️' : '🌙'} أعلى الشاشة.</p>
   </section>
 
-  <section class="card">
-    <h2>🧪 مهام الأسبوع</h2>
-    <p class="hint">النسخة <b>${APP_VERSION}</b> · ${esc(currentTasks().title)} · اليوم ${currentTasks().day} من ${currentTasks().list.length} · أنجزت ${currentTasks().done.length} مهمة</p>
-    <div class="row" style="margin-top:8px">
-      <a class="btn" href="${esc(feedbackUrl())}" target="_blank" rel="noopener">💬 أرسل ملاحظة</a>
-      <button class="btn ghost" data-action="open-welcome">شاشة الترحيب</button>
-      <button class="btn ghost" data-action="open-whatsnew">🆕 الجديد في التحديث</button>
-    </div>
-  </section>
+  ${dataSpacesHtml()}
 
-  ${dataSpacesHtml()}`;
+  <section class="card">
+    <h2>💬 رأيك في سجل العائلة</h2>
+    <p class="hint">عندك اقتراح أو مشكلة؟ يفتح لك نموذج قصير. ما ينرسل معه أي شي من بيانات عائلتك، بس اسم الصفحة ورقم النسخة.</p>
+    <a class="btn block" href="${esc(feedbackUrl())}" target="_blank" rel="noopener noreferrer">راسل المبرمج</a>
+    <p class="hint center">النسخة ${APP_VERSION}</p>
+  </section>`;
+}
+
+/** أقسام وعناصر أضافها المستخدم في نسخ قديمة: تبقى شغالة، ويقدر يحذفها بس (ما فيه إضافة جديدة) */
+function customSectionsHtml() {
+  const secs = db.sections.filter((s) => !s.isDefault);
+  const items = db.items.filter((it) => !it.isDefault && section(it.sectionId)?.isDefault);
+  if (!secs.length && !items.length) return '';
+  return `<section class="card">
+    <h2>أقسام أضفتها قبل</h2>
+    <p class="hint">أضفتها في نسخة قديمة، وتبقى مثل ما هي. لو ما تحتاجها احذفها.</p>
+    <div class="list">
+      ${secs.map((s) => `<div class="list-row"><b class="grow">${esc(s.name)}</b><button class="btn danger small" data-action="del-section" data-id="${esc(s.id)}">حذف القسم</button></div>`).join('')}
+      ${items.map((it) => `<div class="list-row"><span class="grow">${esc(it.name)} <span class="hint">(في ${esc(section(it.sectionId).name)})</span></span><button class="btn danger small" data-action="del-item" data-id="${esc(it.id)}">حذف</button></div>`).join('')}
+    </div>
+  </section>`;
 }
 
 /* --- النوافذ --- */
@@ -1380,124 +1088,6 @@ function modal(inner) {
 }
 const closeModal = () => { $('#modal').innerHTML = ''; };
 const cancelBtn = '<button type="button" class="btn ghost" data-action="close-modal">إلغاء</button>';
-
-/* --- الهدف (المعيار) لكل عنصر --- */
-const goalKindOf = (type) => (type === 'number' ? 'num' : type === 'timerange' ? 'hours' : type === 'text' ? null : 'week');
-function goalText(it) {
-  const g = it.goal; if (!g) return '';
-  if (g.kind === 'week') return g.value === 1 ? 'مرة بالأسبوع على الأقل' : `${g.value} مرات بالأسبوع على الأقل`;
-  if (g.kind === 'min') return `${g.value} أو أكثر`;
-  if (g.kind === 'max') return `${g.value} أو أقل`;
-  if (g.kind === 'hours') return `${g.value} ساعة أو أكثر`;
-  return '';
-}
-/** حقول الهدف داخل نموذج — تظهر المناسبة لنوع العنصر فقط. */
-function goalFieldsHtml(type, g) {
-  const k = goalKindOf(type);
-  return `<div class="option-box goal-box" data-goalbox>
-    <b>🎯 الهدف (المعيار) — اختياري</b>
-    <p class="hint">على أساسه يحسب الملخص: هل حققتوا الهدف؟ وكم مرة؟</p>
-    <label data-goal="week" ${k === 'week' ? '' : 'hidden'}>عدد الأيام في الأسبوع
-      <select name="goalWeek"><option value="">بدون هدف</option>${[1, 2, 3, 4, 5, 6, 7].map((n) => `<option value="${n}" ${g?.kind === 'week' && g.value === n ? 'selected' : ''}>${n === 7 ? 'كل يوم' : `${n} ${n === 1 ? 'يوم' : 'أيام'} أو أكثر`}</option>`).join('')}</select></label>
-    <div class="row" data-goal="num" ${k === 'num' ? '' : 'hidden'}>
-      <label>الشرط <select name="goalDir"><option value="min" ${g?.kind === 'max' ? '' : 'selected'}>يكون أو أكثر من</option><option value="max" ${g?.kind === 'max' ? 'selected' : ''}>يكون أو أقل من</option></select></label>
-      <label>الرقم <input type="number" step="any" name="goalNum" value="${g && (g.kind === 'min' || g.kind === 'max') ? esc(g.value) : ''}" placeholder="مثال: 8"></label>
-    </div>
-    <label data-goal="hours" ${k === 'hours' ? '' : 'hidden'}>المدة على الأقل (بالساعات)
-      <input type="number" step="0.5" min="0.5" max="16" name="goalHours" value="${g?.kind === 'hours' ? esc(g.value) : ''}" placeholder="مثال: 8"></label>
-  </div>`;
-}
-function readGoal(f, type) {
-  const k = goalKindOf(type);
-  if (k === 'week') return cleanGoal({ type, goal: { kind: 'week', value: Number(f.get('goalWeek')) } });
-  if (k === 'num') return f.get('goalNum') === '' ? null : cleanGoal({ type, goal: { kind: f.get('goalDir'), value: Number(f.get('goalNum')) } });
-  if (k === 'hours') return f.get('goalHours') === '' ? null : cleanGoal({ type, goal: { kind: 'hours', value: Number(f.get('goalHours')) } });
-  return null;
-}
-function openGoal(itemId) {
-  const it = item(itemId);
-  modal(`<form class="dialog" data-form="set-goal" role="dialog" aria-label="هدف العنصر">
-    <h2>🎯 هدف «${esc(it.name)}»</h2>
-    <input type="hidden" name="itemId" value="${esc(it.id)}">
-    ${goalFieldsHtml(it.type, it.goal)}
-    <div class="actions"><button class="btn">حفظ</button>${cancelBtn}</div>
-  </form>`);
-}
-
-/**
- * قياس الهدف خلال الفترة: للعدد بالأسبوع نحسب الأسابيع اللي تحقق فيها،
- * وللأرقام والمدة نحسب الأيام المسجّلة اللي حققت الشرط.
- */
-const weekStart = (iso) => addDays(iso, -((toDate(iso).getDay() + 1) % 7)); // الأسبوع يبدأ السبت
-function goalProgress(it, owners, from, to) {
-  const g = it.goal; if (!g) return null;
-  const ids = new Set(owners);
-  const end = !to || to > today() ? today() : to;
-  const list = db.entries.filter((e) => e.itemId === it.id && ids.has(e.memberId) && (!from || e.date >= from) && e.date <= end && Analytics.isFilled(it, e.value));
-  if (g.kind === 'week') {
-    const start = from || list.reduce((mn, e) => (e.date < mn ? e.date : mn), end);
-    const weeks = [];
-    for (let w = weekStart(start); w <= end; w = addDays(w, 7)) weeks.push(w);
-    const per = new Map();
-    for (const e of list) { const k = `${e.memberId}|${weekStart(e.date)}`; if (!per.has(k)) per.set(k, new Set()); per.get(k).add(e.date); }
-    const total = weeks.length * owners.length;
-    const hit = owners.reduce((n, o) => n + weeks.filter((w) => (per.get(`${o}|${w}`)?.size || 0) >= g.value).length, 0);
-    return { hit, total, unit: owners.length > 1 ? `(${weeks.length} أسبوع × ${owners.length} أفراد)` : weeks.length === 1 ? 'أسبوع' : 'أسابيع' };
-  }
-  const ok = (e) => (g.kind === 'min' ? Number(e.value) >= g.value : g.kind === 'max' ? Number(e.value) <= g.value : Analytics.rangeMinutes(e.value) >= g.value * 60);
-  return { hit: list.filter(ok).length, total: list.length, unit: 'يوم مسجّل' };
-}
-function goalHtml(it, owners, from, to) {
-  if (!canGoal(it)) return '';
-  const p = goalProgress(it, owners, from, to); if (!p) return '';
-  const pct = p.total ? Math.round((p.hit / p.total) * 100) : 0;
-  return `<div class="goal"><span class="goal-t">🎯 ${esc(goalText(it))}</span>
-    <span class="track"><i style="width:${pct}%" class="${pct >= 70 ? 'good' : pct >= 40 ? 'mid' : 'low'}"></i></span><b>${pct}%</b></div>
-    <div class="hint">تحقق ${p.hit} من ${p.total} ${p.unit}</div>`;
-}
-
-/** «لمين؟» للعنصر: family = مرة للعائلة كلها، member = لكل الأفراد، m:<id> = لفرد واحد بس */
-const scopeOptionsHtml = (sel) => `<option value="member" ${sel === 'member' ? 'selected' : ''}>👤 لكل الأفراد</option>
-  <option value="family" ${sel === 'family' ? 'selected' : ''}>🏠 مرة للعائلة كلها</option>
-  ${db.members.length ? `<optgroup label="فرد معيّن">${db.members.map((m) => `<option value="m:${esc(m.id)}" ${sel === `m:${m.id}` ? 'selected' : ''}>👤 ${esc(m.name)} بس</option>`).join('')}</optgroup>` : ''}`;
-/** الأقسام اللي تناسب الاختيار: العائلة ← أقسام العائلة، الكل ← الأقسام العامة للأفراد، فرد ← أقسام الأفراد العامة + أقسامه الخاصة */
-const sectionsForScope = (sc) => db.sections.filter((s) => (sc === 'family' ? s.scope === 'family'
-  : sc === 'member' ? s.scope !== 'family' && !s.memberId
-  : s.scope !== 'family' && sectionFor(s, sc.slice(2))));
-function newItemSectionsHtml(sc, sel) {
-  return sectionsForScope(sc).map((s) => `<option value="${esc(s.id)}" ${s.id === sel ? 'selected' : ''}>${esc(s.name)}${s.memberId ? ` — ${esc(scopeLabel(s))}` : ''}</option>`).join('');
-}
-function openAddItem(sectionId) {
-  const sel = sectionId || memberSections()[0]?.id;
-  const s0 = section(sel);
-  const sc = s0?.scope === 'family' ? 'family' : s0?.memberId ? `m:${s0.memberId}` : 'member';
-  modal(`<form class="dialog" data-form="add-item" role="dialog" aria-label="إضافة عنصر جديد">
-    <h2>إضافة عنصر جديد</h2>
-    <label>اسم العنصر <input name="name" required placeholder="مثال: الواجبات المدرسية"></label>
-    <label>لمين؟ <select name="scope" id="newItemScope">${scopeOptionsHtml(sc)}</select></label>
-    <label>القسم <select name="sectionId" id="newItemSection">${newItemSectionsHtml(sc, sel)}</select></label>
-    <label>نوع القيمة <select name="type" id="newItemType">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
-    <label id="optionsWrap" hidden>الخيارات (كل خيار في سطر — يمكن بدء الخيار بأيقونة) <textarea name="options" rows="4" placeholder="⚽ كرة قدم&#10;📚 قراءة&#10;🎨 رسم"></textarea></label>
-    ${goalFieldsHtml('multi', null)}
-    <p class="hint" id="noGoalHint">🎯 الأهداف للفعاليات والهوايات بس: أقسام ملخص ${SUMMARIES.fun}.</p>
-    <div class="option-box" id="sickBox">
-      <label class="switch"><input type="checkbox" name="sickIndicator"><span class="track"></span>🤒 علامة مرض</label>
-      <p class="hint">فعّلها فقط إذا كان وجود قيمة في هذا العنصر يعني أن الفرد مريض ذلك اليوم (مثل: الأعراض). لا تفعّلها للأدوية أو الفيتامينات.</p>
-    </div>
-    <div class="actions"><button class="btn">إضافة</button>${cancelBtn}</div>
-  </form>`);
-  syncNewItemGoal();
-}
-/** نافذة العنصر الجديد: نوري حقول الهدف المناسبة، وبس لأقسام الفعاليات والهوايات */
-function syncNewItemGoal() {
-  const type = $('#newItemType')?.value; if (!type) return;
-  const fun = sectionCanGoal(section($('#newItemSection').value));
-  const k = fun ? goalKindOf(type) : null;
-  $('[data-goalbox]').hidden = !k;
-  document.querySelectorAll('[data-goal]').forEach((el) => { el.hidden = el.dataset.goal !== k; });
-  $('#noGoalHint').hidden = fun || !goalKindOf(type);
-  $('#sickBox').hidden = $('#newItemScope').value === 'family'; // علامة المرض للأفراد بس
-}
 
 function openAddOption(itemId) {
   const it = item(itemId);
@@ -1881,20 +1471,10 @@ document.addEventListener('click', (ev) => {
     case 'day-today': ui.date = today(); render(); break;
     case 'sum-member': ui.sumMember = id; render(); break;
     case 'view': ui.view = el.dataset.view; render(); break;
-    case 'toggle-tester': ui.testerOpen = !el.parentElement.open; break; // نترك المتصفح يفتح/يقفل البطاقة
-    case 'open-welcome': openWelcome(); break;
-    case 'welcome-start': closeModal(); break;
     case 'close-modal-btn': closeModal(); break;
-    case 'whatsnew-backup': closeModal(); ui.tab = 'share'; render(); toTop(); break;
-    case 'week-start': closeModal(); ui.tab = 'entry'; ui.testerOpen = true; render(); toTop(); break;
-    case 'whatsnew-guide': closeModal(); ui.tab = 'guide'; render(); toTop(); break;
-    case 'open-whatsnew': openWhatsNew(); break;
     case 'toggle-theme': toggleTheme(); keepScroll(render); break;
     case 'set-theme': setTheme(el.dataset.theme); keepScroll(render); break;
-    case 'hide-tip': ui.tipHidden = true; keepScroll(render); break;
-    case 'welcome-sample': closeModal(); loadSample(); break;
     case 'add-option': openAddOption(id); break;
-    case 'open-goal': openGoal(id); break;
     case 'tr-start': case 'tr-step': case 'tr-clear': {
       const it = item(id); const owner = ownerOf(it);
       let v = entryFor(owner, ui.date, id)?.value;
@@ -1909,7 +1489,6 @@ document.addEventListener('click', (ev) => {
       setEntry(owner, ui.date, id, v); save(); keepScroll(render);
       break;
     }
-    case 'open-add-item': openAddItem(el.dataset.section); break;
     case 'close-modal': closeModal(); break;
     case 'open-day': ui.date = el.dataset.date; render(); toTop(); break;
     case 'open-entry':
@@ -2007,12 +1586,6 @@ document.addEventListener('submit', (ev) => {
   if (kind === 'export') { doExport(f, ev.submitter); return; }
   if (kind === 'import') { doImport(f); return; }
   if (kind === 'entry') return; // الحفظ تلقائي
-  if (kind === 'set-goal') {
-    const it = item(f.get('itemId')); if (!it) return;
-    it.goal = readGoal(f, it.type); save(); closeModal(); keepScroll(render);
-    toast(it.goal ? `🎯 الهدف: ${goalText(it)}` : 'انشال الهدف');
-    return;
-  }
   if (kind === 'add-option') {
     const it = item(f.get('itemId')); const name = cleanStr(f.get('name'), 60); if (!it || !name) return;
     if (!it.options.includes(name)) it.options.push(name);
@@ -2027,23 +1600,6 @@ document.addEventListener('submit', (ev) => {
     if (!db.currentMemberId) db.currentMemberId = m.id;
     const ok = save(); render();
     if (ok) toast(db.members.length === 1 ? `أهلاً ${name} 👋 أضف باقي عائلتك من الإعدادات` : `تمت إضافة ${name}`);
-  } else if (kind === 'add-section') {
-    const name = f.get('name').trim(); if (!name) return;
-    const sc = String(f.get('scope') || ''); const only = sc.startsWith('m:') && member(sc.slice(2)) ? sc.slice(2) : null;
-    const sec = { id: uid(), name, scope: sc === 'family' ? 'family' : 'member', summary: Object.hasOwn(SUMMARIES, f.get('summary')) ? f.get('summary') : 'general', isDefault: false, ...(only ? { memberId: only } : {}) };
-    db.sections.push(sec); save(); render();
-    toast(`انضاف قسم «${name}» — أضف أول عنصر فيه`); openAddItem(sec.id);
-  } else if (kind === 'add-item') {
-    const name = f.get('name').trim(); if (!name) return;
-    const type = f.get('type');
-    const options = type === 'select' || type === 'multi' ? String(f.get('options') || '').split('\n').map((s) => s.trim()).filter(Boolean) : [];
-    if ((type === 'select' || type === 'multi') && !options.length) { toast('أضف خيارًا واحدًا على الأقل'); return; }
-    const sc = String(f.get('scope') || 'member');
-    const sec = sectionsForScope(sc.startsWith('m:') && member(sc.slice(2)) ? sc : sc === 'family' ? 'family' : 'member').find((x) => x.id === f.get('sectionId'));
-    if (!sec) { toast('اختر القسم'); return; }
-    const only = sc.startsWith('m:') && !sec.memberId ? sc.slice(2) : null; // في قسم خاص بفرد، العنصر أصلاً له بس
-    db.items.push({ id: uid(), sectionId: sec.id, name, type, options, sickIndicator: sec.scope !== 'family' && f.get('sickIndicator') === 'on', goal: sectionCanGoal(sec) ? readGoal(f, type) : null, isDefault: false, ...(only ? { memberId: only } : {}) });
-    save(); closeModal(); render(); toast(`تمت إضافة "${name}"`);
   }
 });
 
@@ -2061,31 +1617,8 @@ document.addEventListener('change', (ev) => {
   if (t.id === 'entryDate') { ui.date = t.value || today(); render(); }
   else if (t.id === 'sumFrom' || t.id === 'sumTo') { ui[t.id === 'sumFrom' ? 'from' : 'to'] = t.value; ui.mode = 'custom'; render(); }
   else if (t.id === 'sumGap') { ui.gap = Number(t.value); render(); }
-  else if (t.dataset.task !== undefined) {
-    const st = testerState(); const i = Number(t.dataset.task); const c = currentTasks();
-    const toggle = (arr) => (t.checked ? [...new Set([...arr, i])] : arr.filter((x) => x !== i));
-    let done;
-    if (c.trial) done = st.done = toggle(st.done);
-    else { done = st.weekDone = toggle(c.done); st.weekId = c.week; }
-    saveTester(st);
-    const b = t.closest('details')?.querySelector('summary .badge'); if (b) b.textContent = `${done.length}/${c.list.length}`;
-    if (t.checked) toast('أحسنت! ✓');
-  }
-  else if (t.id === 'newItemType') {
-    $('#optionsWrap').hidden = !['select', 'multi'].includes(t.value);
-    syncNewItemGoal();
-  }
-  else if (t.id === 'newItemSection') syncNewItemGoal();
-  else if (t.id === 'newItemScope') { $('#newItemSection').innerHTML = newItemSectionsHtml(t.value, $('#newItemSection').value); syncNewItemGoal(); }
-  else if (t.dataset.secsum) {
-    const sec = section(t.dataset.secsum); sec.summary = t.value; save();
-    toast(`«${sec.name}» صار يظهر في ملخص ${SUMMARIES[t.value]}`);
-  }
-  else if (t.dataset.flag) {
-    item(t.dataset.id)[t.dataset.flag] = t.checked; save();
-    toast(t.checked ? 'صار العنصر علامة مرض' : 'لم يعد العنصر علامة مرض');
-  } else if (t.dataset.rename) {
-    const name = t.value.trim(); const coll = { member: db.members, section: db.sections, item: db.items }[t.dataset.rename];
+  else if (t.dataset.rename) {  } else if (t.dataset.rename) {
+    const name = t.value.trim(); const coll = { member: db.members }[t.dataset.rename]; if (!coll) return;
     const obj = coll.find((x) => x.id === t.dataset.id);
     if (name) { obj.name = name; save(); render(); toast('تم التعديل'); } else t.value = obj.name;
   }
@@ -2105,18 +1638,8 @@ function checkForUpdate() {
 checkForUpdate();
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkForUpdate(); });
 
-// أول فتح: نبدأ عدّاد أيام التجربة ونعرض شاشة الترحيب مرة وحدة
+// أول فتح: نمسح مفاتيح فترة المختبرين القديمة ونعرض التطبيق
 (() => {
-  const st = testerState();
-  if (!st.started) st.started = today();
-  const first = !st.seen; st.seen = true; saveTester(st);
-  let seenVersion = null;
-  try { seenVersion = localStorage.getItem(SEEN_VERSION_KEY); localStorage.setItem(SEEN_VERSION_KEY, APP_VERSION); } catch (e) { /* تجاهل */ }
+  try { for (const k of OLD_KEYS) localStorage.removeItem(k); } catch (e) { /* تجاهل */ }
   render();
-  let seenWeek = null;
-  try { seenWeek = localStorage.getItem(WEEK_SEEN_KEY); } catch (e) { /* تجاهل */ }
-  const newWeek = !currentTasks().trial && seenWeek !== String(weekInfo().week);
-  if (first) { openWelcome(); markWeekSeen(); }
-  else if (seenVersion !== APP_VERSION) { openWhatsNew(); markWeekSeen(); }
-  else if (newWeek) { openWeekNotice(); markWeekSeen(); }
 })();

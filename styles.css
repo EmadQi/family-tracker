@@ -93,13 +93,6 @@ input[type=checkbox], input[type=radio] { width: auto; accent-color: var(--accen
 .badge.muted { background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); font-weight: 500; }
 
 /* مفتاح التبديل */
-.switch { display: inline-flex; align-items: center; gap: 10px; cursor: pointer; color: var(--fg); font-size: 13px; position: relative; }
-.switch input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.switch .track { width: 40px; height: 23px; border-radius: 999px; background: var(--border); position: relative; flex: none; transition: background .15s; }
-.switch .track::after { content: ""; position: absolute; top: 3px; right: 3px; width: 17px; height: 17px; border-radius: 50%; background: #fff; transition: right .15s; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
-.switch input:checked + .track { background: var(--accent); }
-.switch input:checked + .track::after { right: 20px; }
-.switch input:focus-visible + .track { outline: 2px solid var(--accent); outline-offset: 2px; }
 .option-box { background: var(--surface-2); border-radius: 12px; padding: 12px; }
 
 /* ---------- اليوم ---------- */
@@ -198,7 +191,6 @@ button.bar { border: 0; background: transparent; color: var(--fg); font-size: 13
 .list-row .badge { white-space: normal; }
 .nested { padding-inline-start: 14px; margin-bottom: 8px; }
 .section-row { background: var(--surface-2); border-radius: 10px; padding: 8px 10px; border-bottom: 0; margin-top: 10px; }
-.switches { display: flex; flex-wrap: wrap; gap: 8px 16px; }
 
 /* ---------- النوافذ (تنزلق من الأسفل على الجوال) ---------- */
 .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.42); z-index: 50; display: flex; align-items: flex-end; justify-content: center; }
@@ -259,8 +251,6 @@ div.bar > span:first-child { overflow: hidden; text-overflow: ellipsis; white-sp
 .seg.views { margin-bottom: 12px; }
 .seg.views button { font-size: 13.5px; padding: 11px 4px; }
 .explain { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; margin: 0 0 12px; line-height: 1.8; }
-.explain-box { background: var(--surface-2); border-radius: 12px; padding: 4px 12px; margin-bottom: 6px; font-size: 13px; line-height: 1.8; }
-.explain-box p { margin: 8px 0; }
 .day.fun { background: var(--fun-soft); border-color: transparent; }
 .day .ics { font-size: 12px; line-height: 1; letter-spacing: -1px; }
 .evrow { width: 100%; border: 0; border-bottom: 1px solid var(--border); background: none; color: var(--fg); text-align: right; cursor: pointer; font: inherit; align-items: center; }
@@ -310,57 +300,21 @@ div.bar > span:first-child { overflow: hidden; text-overflow: ellipsis; white-sp
 .spark .sp.sel i { opacity: 1; }
 .spark .sp span { font-size: 9px; color: var(--muted); text-align: center; }
 
-/* ---------- تجربة المختبرين ---------- */
+/* ---------- أزرار الشريط العلوي ---------- */
 a.iconbtn { text-decoration: none; }
-.tester { background: var(--fun-soft); border: 1px solid transparent; border-radius: var(--radius); padding: 10px 12px; margin-bottom: 12px; }
-.tester summary { display: flex; align-items: center; gap: 10px; cursor: pointer; list-style: none; }
-.tester summary::-webkit-details-marker { display: none; }
-.tester-ic { font-size: 22px; flex: none; }
-.tester summary b { display: block; font-size: 14px; }
-.tester summary .hint { display: block; margin: 2px 0 0; color: var(--fg); opacity: .8; line-height: 1.6; }
-.tasks { margin: 10px 0; padding-inline-start: 20px; display: grid; gap: 6px; font-size: 13px; }
-.tasks li.now { font-weight: 700; }
-.tasks label.check { align-items: flex-start; font-size: 13px; }
-.tasks input { margin-top: 4px; }
-.welcome { text-align: right; }
-.welcome-ic { font-size: 42px; text-align: center; }
-.welcome h2 { text-align: center; }
-.welcome p { margin: 0; line-height: 1.8; font-size: 14px; }
-.welcome-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; font-size: 13.5px; line-height: 1.7; background: var(--surface-2); border-radius: 12px; padding: 10px 12px; }
 #tb-actions { display: flex; gap: 8px; align-items: center; }
 
-/* ---------- v0.9: الفكرة، المساحات، الأهداف ---------- */
+/* ---------- العائلة التجريبية والمساحات ---------- */
 .demo-banner { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--fun-soft); border-radius: 12px; padding: 8px 12px; margin-bottom: 12px; font-size: 13px; }
-.guide p { margin: 6px 0; line-height: 1.8; font-size: 14px; }
-.guide ul { margin: 6px 0; padding-inline-start: 20px; display: grid; gap: 6px; font-size: 13.5px; line-height: 1.7; }
-.guide .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
-.guide .two div { background: var(--surface-2); border-radius: 12px; padding: 10px; display: grid; gap: 4px; font-size: 13px; }
-.guide .sums li b { display: block; }
-.guide .row { margin-top: 8px; }
 .spaces { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
 .space-box { border: 1.5px solid var(--border); border-radius: 12px; padding: 10px; display: grid; gap: 6px; align-content: start; }
 .space-box.on { border-color: var(--accent); background: var(--accent-soft); }
-.add-section { margin-top: 16px; background: var(--surface-2); border-radius: 12px; padding: 12px; display: grid; gap: 10px; }
-.add-section h3 { margin: 0; }
 label.inline { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
 label.inline select { width: auto; padding: 5px 8px; }
-.goal-box { display: grid; gap: 8px; }
-.goal { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; font-size: 12.5px; margin-top: 4px; }
-.goal .track { height: 8px; background: var(--surface); border-radius: 999px; overflow: hidden; }
-.goal .track i { display: block; height: 100%; border-radius: 999px; background: var(--accent); }
-.goal .track i.mid { background: var(--warn); }
-.goal .track i.low { background: var(--danger); }
 #bottomnav button { font-size: 11px; }
 .kpi small { display: block; margin-top: 4px; font-size: 11.5px; color: var(--muted); line-height: 1.5; }
 /* آيفون يكبّر الصفحة تلقائيًا إذا خط الحقل أصغر من 16px — نخليه 16px على الجوالات */
 @media (max-width: 700px), (pointer: coarse) { input, select, textarea { font-size: 16px; } }
-
-/* نصيحة الزيارة: تتغير مع كل فتح للصفحة */
-.tip-card { display: flex; align-items: flex-start; gap: 8px; background: var(--surface-2); border-radius: var(--radius); padding: 10px 12px; margin-bottom: 12px; font-size: 13px; line-height: 1.8; }
-.tip-card > div { flex: 1; }
-.tip-card p { margin: 4px 0 0; }
-.tip-card .hint { margin: 0; }
-.tip-card .iconbtn { width: 30px; height: 30px; font-size: 13px; }
 
 /* ---------- شريط فشل الحفظ (أحمر ثابت بنفس اللون في النهاري والليلي عشان التباين) ---------- */
 #savebar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 16px; background: #B3261E; color: #FFFFFF; font-size: 13.5px; font-weight: 700; line-height: 1.5; }
@@ -370,3 +324,5 @@ label.inline select { width: auto; padding: 5px 8px; }
 #savebar .btn { background: #FFFFFF; color: #B3261E; }
 .card.safety { border: 1.5px solid var(--accent); }
 .persist-note { margin: 0 4px 12px; }
+.grow { flex: 1; min-width: 0; }
+a.btn { display: inline-block; text-align: center; text-decoration: none; }

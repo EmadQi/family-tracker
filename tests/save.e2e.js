@@ -176,6 +176,40 @@ test('بيانات مستخدم قديم (v0.9.7) تفتح وتنحفظ بدون
   assert.strictEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('family-tracker-v1')).entries.length), n);
 });
 
+test('التنظيف: بدون مهام ولا نصايح ولا ترحيب، 4 تبويبات، وزر الملاحظات آخر الإعدادات', async (ctx, url) => {
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => { throw e; });
+  await page.goto(url);
+  await page.evaluate(() => { localStorage.setItem('family-tracker-tester', '{"started":"2026-12-01","seen":true}'); localStorage.setItem('family-tracker-tip', '3'); });
+  await page.reload();
+  await page.waitForFunction(() => typeof db !== 'undefined');
+  assert.strictEqual(await page.evaluate(() => document.getElementById('modal').innerHTML), '', 'طلعت نافذة عند الفتح');
+  assert.strictEqual(await page.evaluate(() => localStorage.getItem('family-tracker-tester') || localStorage.getItem('family-tracker-tip')), null);
+  assert.deepStrictEqual(await page.$$eval('#bottomnav [data-tab]', (b) => b.map((x) => x.dataset.tab)), ['entry', 'summary', 'share', 'settings']);
+  assert.strictEqual(await page.locator('#tb-actions a, [data-action=open-add-item], .tester, .tip-card').count(), 0);
+  await page.click('#bottomnav [data-tab=settings]');
+  const last = await page.$eval('#view .card:last-child', (c) => c.textContent);
+  assert.match(last, /راسل المبرمج/);
+  assert.strictEqual(await page.locator('form[data-form=add-section], [data-action=open-goal], [data-flag]').count(), 0);
+});
+
+test('قسم أضافه المستخدم في نسخة قديمة يبقى، ويقدر يحذفه', async (ctx, url) => {
+  const page = await open(ctx, url);
+  await page.evaluate(() => {
+    const d = defaultData(); d.members = [{ id: 'm000001', name: 'أنا' }];
+    d.sections.push({ id: 'sport01', name: 'الرياضة', scope: 'member', summary: 'fun', isDefault: false });
+    d.items.push({ id: 'run0001', sectionId: 'sport01', name: 'جري', type: 'boolean', options: [], sickIndicator: false, isDefault: false, goal: { kind: 'week', value: 3 } });
+    localStorage.setItem('family-tracker-v1', JSON.stringify(d));
+  });
+  await page.reload(); await page.evaluate(() => closeModal());
+  assert.ok(await page.locator('#view .sec-head', { hasText: 'الرياضة' }).count() === 1, 'القسم القديم ما ظهر في اليوم');
+  // الهدف القديم يبقى محفوظ حتى لو انشال من الواجهة
+  await addMember(page, 'ثاني');
+  assert.deepStrictEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('family-tracker-v1')).items.find((i) => i.id === 'run0001').goal), { kind: 'week', value: 3 });
+  await page.click('#view [data-action=del-section][data-id=sport01]');
+  assert.ok(!(await stored(page)).includes('sport01'));
+});
+
 test('العائلة التجريبية منفصلة: تحميلها والرجوع ما يغيّر بياناتك', async (ctx, url) => {
   const page = await open(ctx, url);
   await addMember(page, 'بياناتي');
