@@ -1,3 +1,9 @@
+/* خط Tajawal داخل التطبيق (رخصة OFL في fonts/OFL.txt): ما نطلب شي من Google، ويشتغل بدون نت */
+@font-face { font-family: 'Tajawal'; font-weight: 400; font-style: normal; font-display: swap; src: url('fonts/Tajawal-Regular.ttf') format('truetype'); }
+@font-face { font-family: 'Tajawal'; font-weight: 500; font-style: normal; font-display: swap; src: url('fonts/Tajawal-Medium.ttf') format('truetype'); }
+@font-face { font-family: 'Tajawal'; font-weight: 700; font-style: normal; font-display: swap; src: url('fonts/Tajawal-Bold.ttf') format('truetype'); }
+@font-face { font-family: 'Tajawal'; font-weight: 800; font-style: normal; font-display: swap; src: url('fonts/Tajawal-ExtraBold.ttf') format('truetype'); }
+
 /* تخطيط: تطبيق شاشة واحدة — رأس + محتوى قابل للتمرير + تنقّل سفلي، RTL كامل */
 :root {
   --bg: #F6F3EC; --surface: #FFFFFF; --surface-2: #EFEAE0; --fg: #1E2420; --muted: #6B7369;

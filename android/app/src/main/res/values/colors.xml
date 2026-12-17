@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- نفس ألوان أيقونة الويب (icons/icon-maskable-512.png) -->
+    <color name="ic_launcher_background">#2E7D6B</color>
+    <color name="colorPrimary">#2E7D6B</color>
+    <color name="colorPrimaryDark">#2E7D6B</color>
+    <color name="colorAccent">#2E7D6B</color>
+    <!-- خلفية النافذة قبل ما تنرسم الصفحة (--surface في styles.css) -->
+    <color name="window_bg">#FFFFFF</color>
+</resources>

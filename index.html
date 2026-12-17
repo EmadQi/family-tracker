@@ -16,11 +16,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <!-- نطبّق الوضع المحفوظ (نهاري/ليلي) قبل ما تنرسم الصفحة عشان ما يطلع وميض -->
   <script>(function () { try { var t = localStorage.getItem('family-tracker-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) { /* تجاهل */ } })();</script>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap">
-  <!-- مع كل نسخة جديدة: غيّر ?v= هنا وفي version.json و APP_VERSION في app.js -->
-  <link rel="stylesheet" href="styles.css?v=0.10">
+  <!-- مع كل نسخة جديدة: غيّر ?v= هنا (4 مرات) وفي version.json و APP_VERSION في app.js -->
+  <link rel="stylesheet" href="styles.css?v=0.11">
 </head>
 <body>
   <div id="app">
@@ -44,7 +41,9 @@
   </div>
   <div id="modal"></div>
   <div id="toast" class="toast" hidden></div>
-  <script src="analytics.js?v=0.10"></script>
-  <script src="app.js?v=0.10"></script>
+  <script src="analytics.js?v=0.11"></script>
+  <script src="native.js?v=0.11"></script>
+  <!-- app.js بعد ما يجهز جسر أندرويد (يرجّع آخر حفظ لو التطبيق انقفل فجأة). في المتصفح ينفتح على طول -->
+  <script>nativeReady.then(function () { var s = document.createElement('script'); s.src = 'app.js?v=0.11'; document.body.appendChild(s); });</script>
 </body>
 </html>

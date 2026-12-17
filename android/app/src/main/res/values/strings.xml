@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">سجل العائلة</string>
+    <string name="title_activity_main">سجل العائلة</string>
+    <string name="package_name">io.github.emadqi.familytracker</string>
+    <string name="custom_url_scheme">io.github.emadqi.familytracker</string>
+</resources>

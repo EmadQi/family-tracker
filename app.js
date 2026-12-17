@@ -7,7 +7,7 @@
 'use strict';
 
 const STORE_KEY = 'family-tracker-v1';
-const APP_VERSION = 'v0.10';
+const APP_VERSION = 'v0.11';
 // مساحتان منفصلتان تمامًا: بياناتك الشخصية، والعائلة التجريبية (لتجربة الملخصات بدون ما تختلط ببياناتك)
 const DEMO_KEY = 'family-tracker-demo';
 const SPACE_KEY = 'family-tracker-space';
@@ -272,7 +272,10 @@ function load() {
     const names = (JSON.parse(raw).members || []).map((m) => m.name);
     if (names.length === SAMPLE_NAMES.length && SAMPLE_NAMES.every((n) => names.includes(n)) && !localStorage.getItem(DEMO_KEY)) {
       localStorage.setItem(DEMO_KEY, raw);
-      if (localStorage.getItem(DEMO_KEY) === raw) localStorage.removeItem(STORE_KEY);
+      if (localStorage.getItem(DEMO_KEY) === raw) {
+        localStorage.removeItem(STORE_KEY);
+        window.Native?.afterWrite(DEMO_KEY, raw); window.Native?.afterWrite(STORE_KEY, null);
+      }
     }
   } catch (e) { /* تجاهل */ }
 })();
@@ -294,6 +297,7 @@ function save(opts = {}) {
     localStorage.setItem(key, json);
     if (localStorage.getItem(key) !== json) throw new Error('verify-failed');
     store.lastRaw = json;
+    window.Native?.afterWrite(key, json); // أندرويد: نسخة فورية في ملف (localStorage يكتب على القرص متأخر)
     setSaveStatus('ok');
     if (!persistAsked) { persistAsked = true; askPersist(); }
     return true;
@@ -382,7 +386,7 @@ function switchSpace(to) {
   db = load(); renderSaveBar(); ui.date = today(); ui.sumMember = 'all'; render(); toTop();
 }
 function clearDemo() {
-  try { localStorage.removeItem(DEMO_KEY); } catch (e) { /* تجاهل */ }
+  try { localStorage.removeItem(DEMO_KEY); window.Native?.afterWrite(DEMO_KEY, null); } catch (e) { /* تجاهل */ }
   if (space === 'demo') { space = 'mine'; try { localStorage.setItem(SPACE_KEY, 'mine'); } catch (e) { /* تجاهل */ } db = load(); }
   // لو كان الحفظ فاشل لأن المساحة ممتلئة، نجرّب مرة ثانية بعد ما فضت مساحة
   if (store.status === 'failed') save();
@@ -457,7 +461,9 @@ function applyTheme() {
   const root = document.documentElement;
   if (themePref === 'auto') delete root.dataset.theme; else root.dataset.theme = themePref;
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.content = getComputedStyle(root).getPropertyValue('--surface').trim() || '#FFFFFF';
+  const surface = getComputedStyle(root).getPropertyValue('--surface').trim() || '#FFFFFF';
+  if (meta) meta.content = surface;
+  window.Native?.setBars(effectiveTheme() === 'dark', surface); // أندرويد: أيقونات شريط الحالة تبان على لون الشريط العلوي
 }
 function setTheme(t) {
   themePref = t === 'light' || t === 'dark' ? t : 'auto';
@@ -503,7 +509,9 @@ function pageLabel() {
   const views = { illness: 'المرض', fun: 'الفعاليات والهوايات', general: 'النوم واليوميات' };
   return ui.tab === 'summary' ? `${tabs.summary} - ${views[ui.view]}` : tabs[ui.tab];
 }
-const feedbackUrl = () => `${FEEDBACK_FORM}?usp=pp_url&${FEEDBACK_FIELDS.page}=${encodeURIComponent(pageLabel())}&${FEEDBACK_FIELDS.version}=${encodeURIComponent(APP_VERSION)}`;
+/** رقم النسخة، ومعه رقم بناء أندرويد لو التطبيق من APK */
+const versionLabel = () => (window.Native?.build ? `${APP_VERSION} (أندرويد ${window.Native.build})` : APP_VERSION);
+const feedbackUrl = () => `${FEEDBACK_FORM}?usp=pp_url&${FEEDBACK_FIELDS.page}=${encodeURIComponent(pageLabel())}&${FEEDBACK_FIELDS.version}=${encodeURIComponent(versionLabel())}`;
 
 /* --- التسجيل اليومي --- */
 function viewEntry() {
@@ -1062,7 +1070,7 @@ function viewSettings() {
     <h2>💬 رأيك في سجل العائلة</h2>
     <p class="hint">عندك اقتراح أو مشكلة؟ يفتح لك نموذج قصير. ما ينرسل معه أي شي من بيانات عائلتك، بس اسم الصفحة ورقم النسخة.</p>
     <a class="btn block" href="${esc(feedbackUrl())}" target="_blank" rel="noopener noreferrer">راسل المبرمج</a>
-    <p class="hint center">النسخة ${APP_VERSION}</p>
+    <p class="hint center">النسخة ${esc(versionLabel())}</p>
   </section>`;
 }
 
@@ -1101,6 +1109,7 @@ function openAddOption(itemId) {
 }
 
 const canShareFiles = () => {
+  if (window.Native?.isNative) return true;
   try { return !!(navigator.canShare && navigator.canShare({ files: [new File(['{}'], 'x.json', { type: 'application/json' })] })); } catch (e) { return false; }
 };
 
@@ -1135,8 +1144,12 @@ function viewShare() {
         <div class="members-strip wrap">${db.members.map((m) => `<label class="chip check"><input type="checkbox" name="m" value="${esc(m.id)}" checked>${avatar(m, 'sm')}${esc(m.name)}</label>`).join('') || '<p class="muted">لا يوجد أفراد.</p>'}</div>
         <p class="hint">الفعاليات العائلية والجو تُضمَّن دائمًا لأنها مشتركة.</p>
       </div>
+      <label>🔒 كلمة سر للملف (اختياري)
+        <input type="password" name="pass" autocomplete="new-password" maxlength="200" placeholder="اتركها فاضية لملف بدون كلمة سر">
+      </label>
+      <p class="hint">لو حطيت كلمة سر، الملف ما ينفتح إلا فيها. <b>لو نسيتها ما فيه أي طريقة ترجع الملف.</b></p>
       <div class="row">
-        <button class="btn" name="act" value="download">⬇️ تنزيل الملف</button>
+        <button class="btn" name="act" value="download">⬇️ ${window.Native?.isNative ? 'حفظ في التنزيلات' : 'تنزيل الملف'}</button>
         ${canShareFiles() ? '<button class="btn ghost" name="act" value="share">مشاركة</button>' : ''}
       </div>
     </form>
@@ -1144,7 +1157,7 @@ function viewShare() {
   <div class="card">
     <h2>📥 استيراد</h2>
     <form data-form="import" class="stack-form">
-      <label>ملف البيانات (JSON) <input type="file" name="file" accept=".json,application/json" required></label>
+      <label>ملف البيانات (JSON) <input type="file" name="file"${window.Native?.isNative ? '' : ' accept=".json,application/json"'} required></label>
       <div class="members-strip wrap">
         <label class="chip check"><input type="radio" name="mode" value="merge" checked>دمج مع الحالية</label>
         <label class="chip check"><input type="radio" name="mode" value="replace">استبدال الكل</label>
@@ -1165,29 +1178,91 @@ function exportData(ids = null) {
     entries: db.entries.filter((e) => keep(e.memberId) || e.memberId === FAMILY),
   };
 }
-function downloadFile(name, text, type = 'application/json') {
+/** يحفظ ملف. في أندرويد: مجلد «التنزيلات»، ولو ما نفع (أندرويد أقدم من 10) قائمة المشاركة.
+ *  يرجّع true لو انحفظ أو انفتحت المشاركة. */
+async function downloadFile(name, text, type = 'application/json') {
+  if (window.Native?.isNative) {
+    try { await window.Native.saveToDownloads(name, text, type); toast(`انحفظ في التنزيلات: ${name}`); return true; } catch (e) { console.warn('التنزيلات', e); }
+    try { await window.Native.shareFile(name, text, 'سجل العائلة'); return true; } catch (e) { toast('ما قدرنا نحفظ الملف'); return false; }
+  }
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([text], { type })); a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  return true;
 }
 /** نسخة احتياطية كاملة من اللي في الذاكرة الحين (تشتغل حتى لو الحفظ فاشل) */
 function downloadBackup() {
-  downloadFile(`family-tracker-${today()}.json`, JSON.stringify(exportData()));
-  toast('نزّلنا نسخة احتياطية');
+  const p = downloadFile(`family-tracker-${today()}.json`, JSON.stringify(exportData()));
+  if (!window.Native?.isNative) toast('نزّلنا نسخة احتياطية');
+  return p;
 }
 
-function doExport(f, submitter) {
+async function doExport(f, submitter) {
   const ids = new Set(f.getAll('m'));
   if (!ids.size) { toast('اختر فردًا واحدًا على الأقل'); return; }
-  const name = `family-tracker-${today()}.json`;
-  const text = JSON.stringify(exportData(ids));
+  const pass = String(f.get('pass') || '');
+  let text = JSON.stringify(exportData(ids));
+  let name = `family-tracker-${today()}.json`;
+  if (pass) {
+    const again = await askPassword('أكّد كلمة السر', 'اكتبها مرة ثانية. لو نسيتها ما فيه أي طريقة ترجع الملف.');
+    if (again === null) return;
+    if (again !== pass) { toast('كلمة السر ما تطابقت، ما صدّرنا شي'); return; }
+    try { text = JSON.stringify(await encryptText(text, pass)); } catch (e) { toast('ما قدرنا نقفل الملف بكلمة السر'); return; }
+    name = `family-tracker-${today()}-locked.json`;
+  }
   if (submitter?.value === 'share') {
+    if (window.Native?.isNative) { window.Native.shareFile(name, text, 'بيانات سجل العائلة').catch(() => toast('ما انفتحت المشاركة')); return; }
     navigator.share({ files: [new File([text], name, { type: 'application/json' })], title: 'بيانات سجل العائلة' }).catch(() => {});
     return;
   }
-  downloadFile(name, text);
-  toast('تم التصدير');
+  if ((await downloadFile(name, text)) && !window.Native?.isNative) toast(pass ? 'تم التصدير بكلمة سر 🔒' : 'تم التصدير');
+}
+
+/* ---------- كلمة سر للملف (اختياري) ----------
+   AES-GCM بمفتاح من كلمة السر (PBKDF2-SHA256). كلمة السر ما تنحفظ في أي مكان، ولو نسيها ما ينفتح الملف. */
+const KDF_ITER = 310000;
+// على دفعات: String.fromCharCode(...كل البايتات) يطيّح مع البيانات الكبيرة (Maximum call stack)
+function b64(buf) {
+  const a = new Uint8Array(buf); let s = '';
+  for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000));
+  return btoa(s);
+}
+const unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+async function keyFrom(pass, salt, iter) {
+  const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pass), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: iter, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function encryptText(text, pass) {
+  const salt = crypto.getRandomValues(new Uint8Array(16)); const iv = crypto.getRandomValues(new Uint8Array(12));
+  const data = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await keyFrom(pass, salt, KDF_ITER), new TextEncoder().encode(text));
+  return { app: 'family-tracker', enc: 'aes-gcm', kdf: { name: 'pbkdf2-sha256', salt: b64(salt), iter: KDF_ITER }, iv: b64(iv), data: b64(data) };
+}
+const isLocked = (d) => !!d && d.app === 'family-tracker' && d.enc === 'aes-gcm';
+/** يرجّع النص، أو null لو كلمة السر غلط. يرمي خطأ لو الملف نفسه خربان */
+async function decryptText(box, pass) {
+  const iter = Number(box?.kdf?.iter);
+  // حد أعلى: ملف فيه رقم ضخم يعلّق الجوال
+  if (!Number.isInteger(iter) || iter < 1000 || iter > 5e6 || typeof box.iv !== 'string' || typeof box.data !== 'string' || typeof box.kdf.salt !== 'string') throw new Error('bad-file');
+  const key = await keyFrom(pass, unb64(box.kdf.salt), iter);
+  try { return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(box.iv) }, key, unb64(box.data))); } catch (e) { return null; }
+}
+/** نافذة كلمة السر: ترجّع النص، أو null لو ألغى */
+function askPassword(title, hint = '') {
+  return new Promise((done) => {
+    modal(`<form class="dialog" data-form="password" role="dialog" aria-label="${esc(title)}">
+      <h2>🔒 ${esc(title)}</h2>
+      ${hint ? `<p class="hint">${esc(hint)}</p>` : ''}
+      <input type="password" name="pass" autocomplete="off" maxlength="200" required>
+      <div class="actions"><button class="btn">موافق</button><button type="button" class="btn ghost" data-pass-cancel>إلغاء</button></div>
+    </form>`);
+    const form = $('#modal form'); const overlay = $('#modal .overlay');
+    const finish = (v) => { closeModal(); done(v); };
+    form.addEventListener('submit', (ev) => { ev.preventDefault(); ev.stopPropagation(); finish(String(new FormData(form).get('pass') || '')); });
+    form.querySelector('[data-pass-cancel]').addEventListener('click', () => finish(null));
+    overlay.addEventListener('click', (ev) => { if (ev.target === overlay) { ev.stopPropagation(); finish(null); } });
+    askPassword.cancel = () => finish(null);
+  });
 }
 
 const mergeById = (a, b) => {
@@ -1202,6 +1277,17 @@ async function doImport(f) {
   if (file.size > MAX_IMPORT_BYTES) { toast('الملف كبير جدًا (الحد 25 ميجابايت)'); return; }
   let data;
   try { data = JSON.parse(await file.text()); } catch (e) { toast('الملف غير صالح'); return; }
+  if (isLocked(data)) {
+    for (let tries = 0; ; tries++) {
+      const pass = await askPassword('الملف مقفول بكلمة سر', tries ? 'كلمة السر غلط، جرّب مرة ثانية.' : 'اكتب كلمة السر اللي حطيتها وقت التصدير.');
+      if (pass === null) return;
+      let text;
+      try { text = await decryptText(data, pass); } catch (e) { toast('الملف تالف، وما غيّرنا شي في بياناتك'); return; }
+      if (text === null) continue;
+      try { data = JSON.parse(text); } catch (e) { toast('الملف تالف، وما غيّرنا شي في بياناتك'); return; }
+      break;
+    }
+  }
   if (data?.app !== 'family-tracker' || !Array.isArray(data.members) || !Array.isArray(data.items) || !Array.isArray(data.entries)) {
     toast('هذا ليس ملف بيانات من سجل العائلة'); return;
   }
@@ -1628,6 +1714,7 @@ document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') closeMod
 
 /* لو نزلت نسخة أحدث، نعيد فتح الصفحة على رابط جديد (?v=) عشان المتصفح ما يستخدم الملفات القديمة المحفوظة عنده */
 function checkForUpdate() {
+  if (window.Native?.isNative) return; // التطبيق يتحدّث بملف APK جديد، مو من الرابط
   fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => {
     const v = j && typeof j.version === 'string' ? j.version : null;
     if (!v || v === APP_VERSION) return;
@@ -1637,6 +1724,13 @@ function checkForUpdate() {
 }
 checkForUpdate();
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkForUpdate(); });
+
+// أندرويد: زر الرجوع يقفل النافذة المفتوحة، ثم يرجع لتبويب «اليوم»، ثم يطلع (والتطبيق يبقى شغّال بالخلفية)
+window.Native?.onBack(() => {
+  if ($('#modal').innerHTML) { if (askPassword.cancel && $('#modal form[data-form=password]')) askPassword.cancel(); else closeModal(); return true; }
+  if (ui.tab !== 'entry') { ui.tab = 'entry'; render(); $('#view').scrollTop = 0; return true; }
+  return false;
+});
 
 // أول فتح: نمسح مفاتيح فترة المختبرين القديمة ونعرض التطبيق
 (() => {

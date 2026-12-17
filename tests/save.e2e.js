@@ -11,7 +11,7 @@ const assert = require('assert');
 
 const ROOT = path.resolve(__dirname, '..');
 const KEY = 'family-tracker-v1';
-const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png' };
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.ttf': 'font/ttf' };
 
 function serve() {
   const srv = http.createServer((req, res) => {
@@ -219,6 +219,134 @@ test('العائلة التجريبية منفصلة: تحميلها والرج�
   await page.evaluate(() => switchSpace('mine'));
   assert.strictEqual(await stored(page), before);
   assert.strictEqual(await barText(page), '');
+});
+
+test('نسخة بكلمة سر: الملف مقفول، وكلمة السر الغلط ترفض، والصحيحة ترجّع البيانات', async (ctx, url) => {
+  const page = await open(ctx, url);
+  await addMember(page, 'سري جدًا');
+  await page.click('#bottomnav [data-tab=share]');
+  await page.fill('#view form[data-form=export] input[name=pass]', 'كلمة-سر-1');
+  await page.click('#view form[data-form=export] button[value=download]');
+  // تأكيد كلمة السر: غلط أول مرة، ما يصدّر شي
+  await page.fill('#modal input[name=pass]', 'غلط');
+  await page.click('#modal button.btn:not(.ghost)');
+  await page.waitForTimeout(200);
+  await page.click('#view form[data-form=export] button[value=download]');
+  await page.fill('#modal input[name=pass]', 'كلمة-سر-1');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#modal button.btn:not(.ghost)')]);
+  assert.match(dl.suggestedFilename(), /-locked\.json$/);
+  const file = path.join(os.tmpdir(), `ft-locked-${process.pid}.json`);
+  await dl.saveAs(file);
+  const text = fs.readFileSync(file, 'utf8');
+  assert.ok(!text.includes('سري') && JSON.parse(text).enc === 'aes-gcm', 'الملف مو مقفول');
+  // نمسح البيانات ونرجعها من الملف
+  await page.evaluate(() => { db.members = []; save(); render(); });
+  assert.deepStrictEqual(await storedNames(page), []);
+  await page.click('#bottomnav [data-tab=share]');
+  await page.setInputFiles('#view form[data-form=import] input[type=file]', file);
+  await page.check('#view input[name=mode][value=merge]');
+  await page.click('#view form[data-form=import] button');
+  await page.fill('#modal input[name=pass]', 'غلط');
+  await page.click('#modal button.btn:not(.ghost)');
+  await page.waitForFunction(() => /غلط/.test(document.querySelector('#modal')?.textContent || ''));
+  assert.deepStrictEqual(await storedNames(page), []);
+  await page.fill('#modal input[name=pass]', 'كلمة-سر-1');
+  await page.click('#modal button.btn:not(.ghost)');
+  await page.waitForFunction(() => db.members.length === 1);
+  assert.deepStrictEqual(await storedNames(page), ['سري جدًا']);
+  // ملف مقفول بإعدادات ضخمة (يعلّق الجوال) ينرفض
+  fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(text), kdf: { name: 'pbkdf2-sha256', salt: 'AAAA', iter: 1e12 } }));
+  await page.setInputFiles('#view form[data-form=import] input[type=file]', file);
+  await page.click('#view form[data-form=import] button');
+  await page.fill('#modal input[name=pass]', 'كلمة-سر-1');
+  await page.click('#modal button.btn:not(.ghost)');
+  await page.waitForFunction(() => /تالف/.test(document.getElementById('toast').textContent));
+  assert.deepStrictEqual(await storedNames(page), ['سري جدًا']);
+  fs.unlinkSync(file);
+});
+
+// أندرويد مزيّف في المتصفح: نختبر منطق النسخة الفورية (native.js) بدون محاكي.
+// «الملفات» محفوظة في مفتاح __fake-mirror عشان تبقى بعد إعادة الفتح مثل ملف التطبيق
+const FAKE_NATIVE = () => {
+  const files = () => JSON.parse(localStorage.getItem('__fake-mirror') || '{}');
+  const ok = (v) => Promise.resolve(v);
+  window.__calls = [];
+  window.Capacitor = {
+    isNativePlatform: () => true,
+    Plugins: {
+      Family: {
+        mirrorSave: ({ name, json, t }) => { const f = files(); f[name] = { json, t }; localStorage.setItem('__fake-mirror', JSON.stringify(f)); return ok(); },
+        mirrorLoad: ({ name }) => ok(files()[name] || {}),
+        saveToDownloads: (o) => { window.__calls.push(['downloads', o.name, o.text]); return ok(); },
+        setWindowColor: (o) => { window.__calls.push(['window', o.color]); return ok(); },
+      },
+      App: { getInfo: () => ok({ version: '0.11.99' }), addListener: (n, fn) => { window.__back = fn; }, minimizeApp: () => { window.__calls.push(['minimize']); return ok(); } },
+      SystemBars: { setStyle: (o) => { window.__calls.push(['bars', o.bar, o.style]); return ok(); } },
+      Filesystem: { writeFile: (o) => { window.__calls.push(['cache', o.path]); return ok({ uri: 'file:///cache/' + o.path }); } },
+      Share: { share: (o) => { window.__calls.push(['share', o.files[0]]); return ok(); } },
+    },
+  };
+};
+
+test('أندرويد (مزيّف): النسخة الفورية ترجّع آخر حفظ لو التطبيق انقفل قبل ما يكتب WebView', async (ctx, url) => {
+  await ctx.addInitScript(FAKE_NATIVE);
+  const page = await open(ctx, url);
+  assert.ok(await page.evaluate(() => /أندرويد 0\.11\.99/.test(versionLabel())));
+  await addMember(page, 'قبل');
+  const old = await stored(page);
+  const oldAt = await page.evaluate(() => localStorage.getItem('family-tracker-saved-at'));
+  await addMember(page, 'آخر تعديل');
+  const mirror = await page.evaluate(() => JSON.parse(localStorage.getItem('__fake-mirror')).mine);
+  assert.ok(mirror.json.includes('آخر تعديل'));
+  // كأن التطبيق انقتل قبل ما يكتب WebView آخر حفظ على القرص
+  await page.evaluate(([o, at]) => { localStorage.setItem('family-tracker-v1', o); localStorage.setItem('family-tracker-saved-at', at); }, [old, oldAt]);
+  await page.reload(); await page.waitForFunction(() => typeof db !== 'undefined');
+  assert.deepStrictEqual(await storedNames(page), ['قبل', 'آخر تعديل']);
+  assert.deepStrictEqual(await page.evaluate(() => db.members.map((m) => m.name)), ['قبل', 'آخر تعديل']);
+  // نسخة أقدم من المحفوظ ما ترجع فوقه
+  await page.evaluate(() => { const f = JSON.parse(localStorage.getItem('__fake-mirror')); f.mine.t = 1; f.mine.json = '{"members":[]}'; localStorage.setItem('__fake-mirror', JSON.stringify(f)); });
+  await page.reload(); await page.waitForFunction(() => typeof db !== 'undefined');
+  assert.deepStrictEqual(await storedNames(page), ['قبل', 'آخر تعديل']);
+  // ملف تالف ما يطيّح التطبيق ولا يمسح شي
+  await page.evaluate(() => { const f = JSON.parse(localStorage.getItem('__fake-mirror')); f.mine = { t: Date.now() + 1e6, json: 'garbage{' }; localStorage.setItem('__fake-mirror', JSON.stringify(f)); });
+  await page.reload(); await page.waitForFunction(() => typeof db !== 'undefined');
+  assert.deepStrictEqual(await storedNames(page), ['قبل', 'آخر تعديل']);
+  // العائلة التجريبية بعد ما انمسحت ما ترجع من النسخة الفورية
+  await page.evaluate(() => { loadSample(); clearDemo(); });
+  await page.evaluate(() => localStorage.setItem('family-tracker-demo', '{"members":[]}')); // كأن المسح ما وصل القرص
+  await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('family-tracker-saved-at')); s['family-tracker-demo'] = 1; localStorage.setItem('family-tracker-saved-at', JSON.stringify(s)); });
+  await page.reload(); await page.waitForFunction(() => typeof db !== 'undefined');
+  assert.strictEqual(await page.evaluate(() => localStorage.getItem('family-tracker-demo')), null);
+  assert.strictEqual(await barText(page), '');
+});
+
+test('أندرويد (مزيّف): الحفظ في التنزيلات والمشاركة وزر الرجوع وألوان الأشرطة', async (ctx, url) => {
+  await ctx.addInitScript(FAKE_NATIVE);
+  const page = await open(ctx, url);
+  await addMember(page, 'ملف');
+  await page.click('#bottomnav [data-tab=share]');
+  assert.ok(!(await page.getAttribute('#view form[data-form=import] input[type=file]', 'accept')), 'أندرويد: كل الملفات (واتساب يرسل json بنوع غلط)');
+  await page.click('#view form[data-form=export] button[value=download]');
+  await page.waitForFunction(() => __calls.some((c) => c[0] === 'downloads'));
+  const [, name, text] = await page.evaluate(() => __calls.find((c) => c[0] === 'downloads'));
+  assert.match(name, /^family-tracker-\d{4}-\d{2}-\d{2}\.json$/);
+  assert.deepStrictEqual(JSON.parse(text).members.map((m) => m.name), ['ملف']);
+  await page.click('#view form[data-form=export] button[value=share]');
+  await page.waitForFunction(() => __calls.some((c) => c[0] === 'share'));
+  // الأشرطة تتبع الوضع
+  await page.evaluate(() => setTheme('dark'));
+  assert.ok(await page.evaluate(() => __calls.some((c) => c[0] === 'bars' && c[1] === 'StatusBar' && c[2] === 'DARK')));
+  await page.evaluate(() => setTheme('light'));
+  assert.ok(await page.evaluate(() => __calls.some((c) => c[0] === 'bars' && c[2] === 'LIGHT')));
+  // زر الرجوع: يقفل النافذة، ثم يرجع لـ «اليوم»، ثم يطلع
+  await page.evaluate(() => openAddOption(db.items[0].id));
+  await page.evaluate(() => __back());
+  assert.strictEqual(await page.evaluate(() => $('#modal').innerHTML), '');
+  assert.strictEqual(await page.evaluate(() => ui.tab), 'share');
+  await page.evaluate(() => __back());
+  assert.strictEqual(await page.evaluate(() => ui.tab), 'entry');
+  await page.evaluate(() => __back());
+  assert.ok(await page.evaluate(() => __calls.some((c) => c[0] === 'minimize')));
 });
 
 (async () => {
