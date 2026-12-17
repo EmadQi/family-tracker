@@ -70,6 +70,14 @@ const kill = () => { ws?.close(); adb('shell', 'am', 'force-stop', PKG); };
 const back = () => adb('shell', 'input', 'keyevent', 'BACK');
 const top = () => adb('shell', 'dumpsys', 'activity', 'activities').match(/topResumedActivity=.*/)?.[0] || '';
 const inApp = () => top().includes(PKG);
+// لون نقطة من الشاشة نفسها (screencap بدون -p: عرض، طول، نوع، [مساحة لون]، ثم RGBA)
+function pixel(x, y) {
+  const b = adbRaw('exec-out', 'screencap');
+  const w = b.readUInt32LE(0), h = b.readUInt32LE(4), head = b.length - w * h * 4;
+  const px = Math.round(x * (w - 1)), py = Math.round(y * (h - 1)), i = head + (py * w + px) * 4;
+  return [b[i], b[i + 1], b[i + 2]];
+}
+const near = (a, hex) => [1, 3, 5].every((k, j) => Math.abs(a[j] - parseInt(hex.slice(k, k + 2), 16)) <= 12);
 async function shot(name) { await sleep(900); writeFileSync(`${OUT}/${name}.png`, adbRaw('exec-out', 'screencap', '-p')); }
 const data = async () => JSON.parse(await js(`localStorage.getItem('${KEY}') || '{"members":[]}'`));
 const names = async () => (await data()).members.map((m) => m.name);
@@ -187,6 +195,12 @@ await step('كل التبويبات بالنهاري والليلي (صور في
       await tab(t);
       await js(`document.getElementById('view').scrollTop = 0, true`);
       await shot(`${mode}-${t}`);
+    }
+    // ورا شريط الحالة (فوق) وشريط التنقل (تحت) نفس لون الشريط العلوي والسفلي حق التطبيق، بدون شريط بلون ثاني
+    const surface = await js(`getComputedStyle(document.documentElement).getPropertyValue('--surface').trim()`);
+    for (const [where, y] of [['شريط الحالة', 0.004], ['شريط التنقل', 0.996]]) {
+      const c = pixel(0.04, y);
+      assert.ok(near(c, surface), `${mode}: لون ${where} ${c} والمفروض ${surface}`);
     }
   }
   // الوضع يبقى بعد إعادة الفتح
