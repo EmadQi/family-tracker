@@ -1,4 +1,4 @@
-// جسر تطبيق أندرويد (Capacitor). في المتصفح isNative = false وكل شي يمشي مثل ما هو.
+// جسر تطبيق أندرويد (Capacitor). لو isNative = false كل دواله ما تسوي شي.
 // الإضافات تنادى من window.Capacitor.Plugins مباشرة، عشان ما نحتاج خطوة بناء.
 // app.js ما ينفتح إلا بعد nativeReady (شوف index.html)، عشان نرجّع آخر حفظ قبل ما تنقرى البيانات.
 (function () {
@@ -43,7 +43,7 @@
   }
 
   /* ---------- الملفات ----------
-     <a download> ومشاركة المتصفح ما يشتغلون داخل WebView، فالحفظ والمشاركة يمرون من هنا. */
+     <a download> و navigator.share ما يشتغلون داخل WebView، فالحفظ والمشاركة يمرون من هنا. */
   /** يحفظ في مجلد «التنزيلات». يرمي خطأ لو ما انحفظ (أو الجهاز أقدم من أندرويد 10) */
   async function saveToDownloads(name, text, mime) {
     await P.Family.saveToDownloads({ name, mime: mime || 'application/json', text });
@@ -81,7 +81,7 @@
 
   /* ---------- خط ثمانية (أندرويد بس) ----------
      رخصته شخصية وما تسمح نرفع ملفاته في مكان عام، والمستودع عام. فملفاته ما تنحفظ في المستودع (.gitignore):
-     android.yml ينزلها وقت بناء APK ويتأكد من sha256. في الويب يبقى Tajawal. لو الملف ناقص يرجع لـ Tajawal لحاله. */
+     android.yml ينزلها وقت بناء APK ويتأكد من sha256. لو الملف ناقص يرجع لـ Tajawal لحاله. */
   if (isNative) {
     const face = (w, n) => `@font-face{font-family:'Thmanyah Sans';font-style:normal;font-weight:${w};font-display:swap;src:url(fonts/thmanyah-sans-${n}.woff2) format('woff2')}`;
     const st = document.createElement('style');

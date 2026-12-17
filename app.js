@@ -309,7 +309,7 @@ function save(opts = {}) {
 function setSaveStatus(status, err = null) { store.status = status; store.error = err; renderSaveBar(); }
 const isQuotaError = (e) => !!e && (e.name === 'QuotaExceededError' || e.name === 'NS_ERROR_DOM_QUOTA_REACHED' || e.code === 22 || e.code === 1014);
 
-/** نطلب من المتصفح ما يمسح بياناتنا لحاله لو امتلأت مساحة الجهاز */
+/** نطلب حفظ دائم عشان البيانات ما تنمسح لحالها لو امتلأت مساحة الجهاز */
 let persistState = null; // null: ما نعرف · true · false
 async function askPersist() {
   try {
@@ -339,11 +339,11 @@ function renderSaveBar() {
     msg = '⚠️ بياناتك المحفوظة تالفة وما قدرنا نقراها. وقّفنا الحفظ عشان ما نكتب فوقها.';
     btns = '<button class="btn small" data-action="dl-broken">⬇️ نزّل البيانات التالفة</button><button class="btn small" data-action="start-fresh">ابدأ من جديد</button>';
   } else if (store.blocked === 'unavailable') {
-    msg = '⚠️ المتصفح مانع الحفظ (ممكن لأنه تصفح خفي). أي شي تسجّله يضيع لما تقفل الصفحة.';
+    msg = '⚠️ الجوال مانع الحفظ. أي شي تسجّله يضيع لما تقفل التطبيق.';
     btns = backupBtn;
   } else if (store.status === 'failed') {
     const full = isQuotaError(store.error);
-    msg = full ? '⚠️ ما انحفظ آخر تعديل: مساحة المتصفح ممتلئة.' : '⚠️ ما انحفظ آخر تعديل.';
+    msg = full ? '⚠️ ما انحفظ آخر تعديل: مساحة التخزين ممتلئة.' : '⚠️ ما انحفظ آخر تعديل.';
     btns = '<button class="btn small" data-action="retry-save">إعادة المحاولة</button>' + backupBtn
       + (full && space === 'mine' && hasDemo() ? '<button class="btn small" data-action="clear-demo">امسح العائلة التجريبية</button>' : '');
   }
@@ -449,7 +449,7 @@ const ui = {
 };
 
 /* ---------- الوضع النهاري والليلي ---------- */
-// الافتراضي «حسب الجهاز». لو اختار المستخدم نهاري أو ليلي نحفظ اختياره في المتصفح.
+// الافتراضي «حسب الجهاز». لو اختار المستخدم نهاري أو ليلي نحفظ اختياره.
 // الألوان نفسها في styles.css (:root و [data-theme="dark"])، وindex.html يطبّق الاختيار المحفوظ قبل الرسم.
 const THEME_KEY = 'family-tracker-theme';
 const THEMES = [['auto', '📱 حسب الجهاز'], ['light', '☀️ نهاري'], ['dark', '🌙 ليلي']];
@@ -481,7 +481,6 @@ if (darkQuery) {
   if (darkQuery.addEventListener) darkQuery.addEventListener('change', onDeviceChange); else if (darkQuery.addListener) darkQuery.addListener(onDeviceChange);
 }
 
-/** التطبيق مفتوح من الشاشة الرئيسية (مو داخل المتصفح)؟ */
 
 /* ---------- العرض ---------- */
 function render() {
@@ -1129,9 +1128,7 @@ function safetyCardsHtml() {
     <p class="hint">من ${esc(fmt(broken.at))}. نزّلها وأرسلها لنا لو تبغى نحاول نرجّعها.</p>
     <div class="row"><button class="btn small" data-action="dl-broken-old">⬇️ نزّلها</button><button class="btn danger small" data-action="broken-dismiss">احذفها</button></div>
   </div>` : '')
-  + (space === 'mine' && persistState !== null ? `<p class="hint persist-note">${persistState
-    ? '🔒 المتصفح ما راح يمسح بياناتك لحاله لو امتلأت مساحة الجوال.'
-    : '⚠️ المتصفح ممكن يمسح بياناتك لحاله لو امتلأت مساحة الجوال. أضف التطبيق للشاشة الرئيسية، وخذ نسخة احتياطية بين فترة وفترة.'}</p>` : '');
+  ;
 }
 
 function viewShare() {
@@ -1712,7 +1709,7 @@ document.addEventListener('change', (ev) => {
 
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') closeModal(); });
 
-/* لو نزلت نسخة أحدث، نعيد فتح الصفحة على رابط جديد (?v=) عشان المتصفح ما يستخدم الملفات القديمة المحفوظة عنده */
+/* لو نزلت نسخة أحدث، نعيد فتح الصفحة على رابط جديد (?v=) عشان ما تنفتح الملفات القديمة */
 function checkForUpdate() {
   if (window.Native?.isNative) return; // التطبيق يتحدّث بملف APK جديد، مو من الرابط
   fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((j) => {

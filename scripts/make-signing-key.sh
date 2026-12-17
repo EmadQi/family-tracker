@@ -22,8 +22,8 @@ else
   umask 077
   openssl rand -base64 24 | tr -d '/+=' | head -c 28 > password.txt
   PASS=$(cat password.txt)
-  # شهادة صالحة 30 سنة تقريبًا، والاسم المستعار family-tracker (نفسه في android/app/build.gradle)
-  openssl req -x509 -newkey rsa:4096 -sha256 -days 11000 -nodes -subj "/CN=Family Tracker/O=EmadQi" \
+  # شهادة صالحة 50 سنة (مثل جدولي)، والاسم المستعار family-tracker (نفسه في android/app/build.gradle)
+  openssl req -x509 -newkey rsa:4096 -sha256 -days 18250 -nodes -subj "/CN=Family Tracker" \
     -keyout key.pem -out cert.pem 2>/dev/null
   openssl pkcs12 -export -name family-tracker -inkey key.pem -in cert.pem -out "$KEY" -passout "pass:$PASS"
   rm -f key.pem cert.pem

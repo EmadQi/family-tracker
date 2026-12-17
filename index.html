@@ -6,7 +6,7 @@
   <title>سجل العائلة</title>
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#FFFFFF">
-  <!-- أيقونة التطبيق وملف manifest: عشان يصير تطبيق على الشاشة الرئيسية (أندرويد وآيفون) -->
+  <!-- أيقونة التطبيق وملف manifest: للتطبيق -->
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -43,7 +43,7 @@
   <div id="toast" class="toast" hidden></div>
   <script src="analytics.js?v=0.11"></script>
   <script src="native.js?v=0.11"></script>
-  <!-- app.js بعد ما يجهز جسر أندرويد (يرجّع آخر حفظ لو التطبيق انقفل فجأة). في المتصفح ينفتح على طول -->
+  <!-- app.js بعد ما يجهز جسر أندرويد (يرجّع آخر حفظ لو التطبيق انقفل فجأة) -->
   <script>nativeReady.then(function () { var s = document.createElement('script'); s.src = 'app.js?v=0.11'; document.body.appendChild(s); });</script>
 </body>
 </html>
