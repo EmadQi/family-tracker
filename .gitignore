@@ -12,5 +12,5 @@ test-output/
 *.p12
 *.keystore
 *.jks
-# خط ثمانية: ينزل وقت بناء APK بس (رخصته تمنع رفع ملفاته في مكان عام، والمستودع عام)
+# نسخة Capacitor القديمة: ملفات woff2 تنزل وقت البناء (تنحذف يوم التبديل). ملفات OTF الرسمية في native/fonts/thmanyah
 fonts/thmanyah-*
