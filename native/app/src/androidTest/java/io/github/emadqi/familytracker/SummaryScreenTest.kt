@@ -38,8 +38,14 @@ class SummaryScreenTest {
     @After fun tearDown() { scenario?.close() }
 
     private fun open() { scenario = ActivityScenario.launch(MainActivity::class.java); ui.waitUntilAtLeastOneExists(hasText("سجل العائلة"), 15_000) }
-    private fun tag(t: String): SemanticsNodeInteraction = ui.onNodeWithTag(t, useUnmergedTree = true).performScrollTo()
-    private fun waitText(t: String, ms: Long = 20_000) = ui.waitUntilAtLeastOneExists(hasText(t, substring = true), ms)
+    /** ينتظر لين يخلص الحساب (ما فيه «جارٍ الحساب…») ويلقى العنصر، ثم ينزل له. */
+    private fun tag(t: String): SemanticsNodeInteraction {
+        settle()
+        ui.waitUntilAtLeastOneExists(hasTestTag(t), 20_000)
+        return ui.onNodeWithTag(t, useUnmergedTree = true).performScrollTo()
+    }
+    private fun settle() = ui.waitUntilDoesNotExist(hasTestTag("sum-busy"), 30_000)
+    private fun waitText(t: String, ms: Long = 20_000) { settle(); ui.waitUntilAtLeastOneExists(hasText(t, substring = true), ms) }
     private fun waitTag(t: String, ms: Long = 20_000) = ui.waitUntilAtLeastOneExists(hasTestTag(t), ms)
 
     // الشهر الماضي (أيامه كلها فاتت) والشهر اللي قبله

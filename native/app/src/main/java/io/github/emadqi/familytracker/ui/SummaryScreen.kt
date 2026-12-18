@@ -160,20 +160,28 @@ fun SummaryScreen(d: FamilyData, u: SumUi, onUi: (SumUi) -> Unit, onOpenDay: (da
         }
         Controls(d, u, onUi, today)
         val c = computed
-        if (c == null) { Hint("جارٍ الحساب…"); return@Column }
-        // نعرض بالاختيارات اللي انحسبت لها الأرقام (c.ui و c.scope)، والضغط يعدّل الاختيارات الحالية (u)
-        val cu = c.ui; val cs = c.scope; val cSingle = cs.size == 1 && cu.member != null
-        val upd: (SumUi.() -> SumUi) -> Unit = { f -> onUi(u.f()) }
-        when (cu.view) {
-            SumView.Illness -> IllnessSummary(d, cu, upd, c.illness!!, cs, cSingle, onOpenDay)
-            SumView.Fun -> FunSummary(d, cu, upd, c.fun_!!, cs, cSingle, onOpenDay)
-            SumView.General -> Hint("${periodLabel(cu)} · ${if (cSingle) cs[0].name else "كل الأفراد"}")
+        if (c == null) Hint("جارٍ الحساب…", Modifier.testTag("sum-busy"))
+        else {
+            // نعرض بالاختيارات اللي انحسبت لها الأرقام (c.ui و c.scope) لين يخلص الحساب الجديد
+            val cu = c.ui.copy(allPeriods = u.allPeriods, allEvents = u.allEvents)
+            if (cu != u) Hint("جارٍ الحساب…", Modifier.testTag("sum-busy"))
+            androidx.compose.runtime.key(cu.view) { Results(d, c, cu, onUi = { f -> onUi(u.f()) }, onOpenDay) }
         }
-        if (cu.view == SumView.Illness) Text("تفاصيل صحية — ${periodLabel(cu)}${if (cSingle) " · ${cs[0].name}" else ""}",
-            fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-        Activities(d, cu, c.acts, upd)
-        if (c.acts.isEmpty() && cu.view == SumView.General) PlainCard("sum-general-empty") { Hint("لا توجد أقسام في هذا الملخص.") }
     }
+}
+
+@Composable
+private fun Results(d: FamilyData, c: Computed, cu: SumUi, onUi: (SumUi.() -> SumUi) -> Unit, onOpenDay: (String, String?) -> Unit) {
+    val cs = c.scope; val cSingle = cs.size == 1 && cu.member != null
+    when (cu.view) {
+        SumView.Illness -> IllnessSummary(d, cu, onUi, c.illness!!, cs, cSingle, onOpenDay)
+        SumView.Fun -> FunSummary(d, cu, onUi, c.fun_!!, cs, cSingle, onOpenDay)
+        SumView.General -> Hint("${periodLabel(cu)} · ${if (cSingle) cs[0].name else "كل الأفراد"}")
+    }
+    if (cu.view == SumView.Illness) Text("تفاصيل صحية — ${periodLabel(cu)}${if (cSingle) " · ${cs[0].name}" else ""}",
+        fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
+    Activities(d, cu, c.acts, onUi)
+    if (c.acts.isEmpty() && cu.view == SumView.General) PlainCard("sum-general-empty") { Hint("لا توجد أقسام في هذا الملخص.") }
 }
 
 // ---------- اختيار الفترة والأفراد ----------
@@ -327,7 +335,7 @@ private fun Calendar(month: String, tag: String, cell: @Composable (date: String
         cells.chunked(7).forEach { week ->
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 week.forEach { iso ->
-                    if (iso == null) { Spacer(Modifier.weight(1f)); return@forEach }
+                    if (iso == null) Spacer(Modifier.weight(1f)) else {
                     val (bg, inner) = cell(iso)
                     Column(
                         Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(8.dp))
@@ -338,6 +346,7 @@ private fun Calendar(month: String, tag: String, cell: @Composable (date: String
                         Text(iso.substring(8).toInt().toString(), fontWeight = if (iso == today) FontWeight.Bold else FontWeight.Normal,
                             color = if (iso > today) MaterialTheme.colorScheme.outline else Color.Unspecified, style = MaterialTheme.typography.labelLarge)
                         inner()
+                    }
                     }
                 }
                 repeat(7 - week.size) { Spacer(Modifier.weight(1f)) }
@@ -417,7 +426,14 @@ private fun IllnessSummary(d: FamilyData, u: SumUi, onUi: (SumUi.() -> SumUi) ->
     }
 
     SumCard("حالات المرض", "sum-ill-periods") {
-        if (s.periods.isEmpty()) { Hint("لا توجد حالات مرض في هذه الفترة."); return@SumCard }
+        if (s.periods.isEmpty()) Hint("لا توجد حالات مرض في هذه الفترة.") else Periods(d, cu = u, onUi = onUi, s = s, single = single, onOpenDay = onOpenDay)
+    }
+}
+
+@Composable
+private fun Periods(d: FamilyData, cu: SumUi, onUi: (SumUi.() -> SumUi) -> Unit, s: Summaries.Illness, single: Boolean, onOpenDay: (String, String?) -> Unit) {
+    val u = cu
+    run {
         val limit = 12
         (if (u.allPeriods) s.periods else s.periods.take(limit)).forEach { p ->
             val when_ = if (p.period.start == p.period.end) showDay(p.period.start) else "${showShort(p.period.start)} – ${showShort(p.period.end)} ${p.period.end.take(4)}"
@@ -463,8 +479,8 @@ private fun FunSummary(d: FamilyData, u: SumUi, onUi: (SumUi.() -> SumUi) -> Uni
         if (f.eventTypes.isEmpty()) Hint("لا توجد فعاليات مسجّلة في هذه الفترة.") else Bars(f.eventTypes, 10, funColor)
     }
     SumCard("حضور الفعاليات — ${periodLabel(u)}", "sum-fun-attendance") {
-        if (f.events.isEmpty()) { Hint("لا توجد فعاليات في هذه الفترة."); return@SumCard }
-        f.attendance.forEach { a ->
+        if (f.events.isEmpty()) Hint("لا توجد فعاليات في هذه الفترة.")
+        else f.attendance.forEach { a ->
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(a.member.name, modifier = Modifier.width(90.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -477,9 +493,9 @@ private fun FunSummary(d: FamilyData, u: SumUi, onUi: (SumUi.() -> SumUi) -> Uni
         }
     }
     SumCard("سجل الفعاليات", "sum-fun-events") {
-        if (f.events.isEmpty()) { Hint("لا توجد فعاليات في هذه الفترة."); return@SumCard }
         val limit = 10
         val names = d.members.associate { it.id to it.name }
+        if (f.events.isEmpty()) Hint("لا توجد فعاليات في هذه الفترة.")
         (if (u.allEvents) f.events else f.events.take(limit)).forEach { e ->
             Column(Modifier.fillMaxWidth().clickable { onOpenDay(e.date, null) }.padding(vertical = 4.dp).testTag("sum-event-row")) {
                 Text(showDay(e.date), fontWeight = FontWeight.Bold)
@@ -521,8 +537,8 @@ private fun Activities(d: FamilyData, u: SumUi, acts: List<Summaries.SectionCell
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.testTag("sum-cell-${cell.item.id}")) {
                     Text(cell.item.name + if (cell.item.sickIndicator) "  · 🤒 علامة مرض" else "", fontWeight = FontWeight.Bold)
                     val s = cell.stats
-                    if (s == null) { Hint("لا توجد قيم مسجّلة في هذه الفترة."); return@Column }
-                    when (cell.item.type) {
+                    if (s == null) Hint("لا توجد قيم مسجّلة في هذه الفترة.")
+                    else when (cell.item.type) {
                         "boolean" -> Big("${s.count}", "يوم «نعم»")
                         "number" -> { Big(n1(s.avg!!), "المتوسط"); Hint("الأدنى ${n1(s.min)} · الأعلى ${n1(s.max)} · ${s.count} تسجيل") }
                         "timerange" -> {
@@ -533,7 +549,7 @@ private fun Activities(d: FamilyData, u: SumUi, acts: List<Summaries.SectionCell
                         "text" -> Big("${s.count}", "يوم فيه ملاحظة")
                         else -> { Hint("${s.count} تسجيل"); Bars(s.top, 10) }
                     }
-                    Spark(cell, u, onUi)
+                    if (s != null) Spark(cell, u, onUi)
                 }
             }
         }
