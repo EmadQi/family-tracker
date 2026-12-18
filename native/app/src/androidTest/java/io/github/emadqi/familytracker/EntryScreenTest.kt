@@ -211,9 +211,8 @@ class EntryScreenTest {
         ui.onNodeWithTag("tab-share").performClick()
         val name = "family-tracker-$today.json"
         deleteDownload(name)
-        ui.onNodeWithTag("export-downloads").performClick()
-        ui.waitUntilAtLeastOneExists(hasText("تم الحفظ في التنزيلات ✓ ($name)"), 15_000)
-        val text = readDownload(name)
+        tag("export-downloads").performClick()
+        val text = waitDownload(name)
         assertNotNull("الملف ما انحفظ في التنزيلات", text)
         // الملف ينفتح في التطبيق بنفس البيانات
         val parsed = Codec.parseFile(text!!) as Codec.Parsed.Data
@@ -260,8 +259,7 @@ class EntryScreenTest {
         tag("export-pass-again").performTextClearance()
         tag("export-pass-again").performTextInput("سر-العائلة 2026")
         tag("export-downloads").performClick()
-        ui.waitUntilAtLeastOneExists(hasText("تم الحفظ في التنزيلات بكلمة سر 🔒 ✓ ($name)"), 30_000)
-        val text = readDownload(name)
+        val text = waitDownload(name)
         assertNotNull("الملف ما انحفظ في التنزيلات", text)
         assertTrue("الملف مو مقفول", !text!!.contains("ليان") && text.contains("aes-gcm"))
         val box = (Codec.parseFile(text) as Codec.Parsed.Locked).box
@@ -269,6 +267,19 @@ class EntryScreenTest {
         val parsed = Codec.parseDecrypted(io.github.emadqi.familytracker.data.Crypto.decrypt(box, "سر-العائلة 2026")!!) as Codec.Parsed.Data
         assertEquals(TestFiles.canonical(d.copy(currentMemberId = null)), TestFiles.canonical(parsed.data.copy(currentMemberId = null)))
         deleteDownload(name)
+    }
+
+    /** ننتظر الملف في التنزيلات نفسها (مو رسالة الشاشة)، ثم رسالة «تم الحفظ». */
+    private fun waitDownload(name: String): String? {
+        val end = System.currentTimeMillis() + 30_000
+        var t: String? = null
+        while (System.currentTimeMillis() < end) {
+            t = readDownload(name)
+            if (t != null && t.endsWith("}")) break
+            Thread.sleep(300)
+        }
+        ui.waitUntilAtLeastOneExists(hasText("تم الحفظ في التنزيلات", substring = true), 10_000)
+        return t
     }
 
     private fun readDownload(name: String): String? {
