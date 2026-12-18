@@ -1,5 +1,6 @@
 package io.github.emadqi.familytracker
 
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasTestTag
@@ -91,8 +92,8 @@ class SummaryScreenTest {
 
         // الضغط على يوم في التقويم يفتحه في «اليوم» مع الفرد
         tag("ill-cal-$month-01").performClick()
-        ui.waitUntilAtLeastOneExists(hasTestTag("day-title"), 10_000)
-        ui.onNodeWithTag("day-title").assertExists()
+        // «day-title» داخل زر، فيبان في الشجرة غير المدموجة بس
+        ui.waitUntil(10_000) { ui.onAllNodesWithTag("day-title", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithText(showLong("$month-01")).assertExists()
         val end = System.currentTimeMillis() + 10_000
         while (Family.store(TestFiles.app).state.value.data.currentMemberId != a && System.currentTimeMillis() < end) { ui.waitForIdle(); Thread.sleep(200) }
