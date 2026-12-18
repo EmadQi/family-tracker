@@ -93,8 +93,8 @@ data class SumUi(
     }
 }
 
-/** ألوان الأفراد في الرسوم (نفس COLORS في النسخة القديمة). */
-private val COLORS = listOf(0xFF2E7D6B, 0xFF8E24AA, 0xFF1E88E5, 0xFFF4511E, 0xFFC9A227, 0xFFD81B60, 0xFF6D4C41, 0xFF00897B).map { Color(it) }
+/** ألوان الأفراد في الرسوم: من Radix Colors (رخصة MIT، الدرجة 9 المخصصة للتعبئة)، بدون تعديل. */
+private val COLORS = listOf(0xFF12A594, 0xFF6E56CF, 0xFF0090FF, 0xFFF76B15, 0xFFFFC53D, 0xFFE93D82, 0xFFAD7F58, 0xFF00A2C7).map { Color(it) }
 private fun colorOf(d: FamilyData, id: String) = COLORS[maxOf(0, d.members.indexOfFirst { it.id == id }) % COLORS.size]
 
 private val AR = Locale.forLanguageTag("ar")
@@ -320,16 +320,18 @@ private fun Trend(months: List<Pair<String, List<Pair<Int, Color>>>>, u: SumUi, 
     }
 }
 
-/** لون خلفية اليوم ولون رقمه في التقويم (المرض والفعاليات)، نهاري وليلي. */
+/** لون خلفية اليوم ولون رقمه في التقويم: من ألوان النظام نفسها (مو باليد)، نهاري وليلي. */
 private class DayColors(val bg: Color, val fg: Color)
 @Composable
 private fun dayColors(sick: Boolean): DayColors {
-    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val c = MaterialTheme.colorScheme
+    val dark = c.background.luminance() < 0.5f
+    // الليلي: «الحاوية» في Material غامقة وما تبان، فنستخدم اللون الأساسي الفاتح برقم غامق
     return when {
-        sick && !dark -> DayColors(Color(0xFFF9DEDC), Color(0xFF8C1D18))
-        sick -> DayColors(Color(0xFF5C2B29), Color(0xFFF9DEDC))
-        !dark -> DayColors(Color(0xFFDDEDE7), Color(0xFF1E4D40))
-        else -> DayColors(Color(0xFF1E3A32), Color(0xFFBFE3D6))
+        sick && !dark -> DayColors(c.errorContainer, c.onErrorContainer)
+        sick -> DayColors(c.error, c.onError)
+        !dark -> DayColors(c.primaryContainer, c.onPrimaryContainer)
+        else -> DayColors(c.primary, c.onPrimary)
     }
 }
 
