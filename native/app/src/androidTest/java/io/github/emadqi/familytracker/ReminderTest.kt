@@ -118,6 +118,27 @@ class ReminderTest {
         assertEquals(listOf(today), Family.filledDays(Family.store(app).state.value.data))
     }
 
+    /** «جرّب التنبيه الآن» يطلّع التنبيه على طول، و«سجّلت يوم اليوم» يطلع لو اليوم معبّى. */
+    @Test fun testButtonShowsNotificationNow() {
+        runBlocking { Family.store(app).also { it.load(); it.addMember("عماد") } }
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        ui.waitUntilAtLeastOneExists(hasText("يوم العائلة"), 15_000)
+        ui.onNodeWithTag("tab-settings").performClick()
+        ui.onNodeWithTag("reminder-on").performScrollTo().performClick()
+        until(what = "التذكير ما اشتغل") { Reminders.config(app).on }
+        ui.onNodeWithTag("reminder-test").performScrollTo().performClick()
+        until(what = "التنبيه التجريبي ما طلع") { notifications().isNotEmpty() }
+        assertEquals("📝 حان وقت تسجيل يوم العائلة", notifications().first().notification.extras.getCharSequence("android.text").toString())
+        ui.onNodeWithTag("reminder-today-filled").assertDoesNotExist()
+
+        // نسجّل اليوم: يطلع «سجّلت يوم اليوم…» لما نرجع للإعدادات
+        runBlocking { assertTrue(Family.store(app).setEntry(FAMILY, today, "eventNote", JsonPrimitive("سجّلنا"))) }
+        until(what = "الأيام المعبّاة ما وصلت للتذكير") { today in Reminders.config(app).filled }
+        ui.onNodeWithTag("tab-entry").performClick()
+        ui.onNodeWithTag("tab-settings").performClick()
+        ui.waitUntilAtLeastOneExists(hasTestTag("reminder-today-filled"), 10_000)
+    }
+
     @Test fun tappingNotificationOpensToday() {
         runBlocking { Family.store(app).also { it.load(); it.addMember("عماد") } }
         scenario = ActivityScenario.launch(MainActivity::class.java)

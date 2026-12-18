@@ -77,6 +77,7 @@ fun Field(
                 saved = (value as? JsonPrimitive)?.content ?: "",
                 number = true,
                 onSave = { t -> onChange(t.trim().takeIf { it.isNotEmpty() }?.let { JsonPrimitive(it) }) },
+                check = { t -> numberError(item.id, t) },
                 modifier = Modifier.width(120.dp).testTag("$tag-input"),
             )
         }
@@ -143,27 +144,31 @@ fun Hint(text: String, modifier: Modifier = Modifier) =
  * (ما ننتظر زر «حفظ»: كل تغيير يُحفظ تلقائيًا.)
  */
 @Composable
-private fun TypedText(saved: String, number: Boolean, onSave: (String) -> Unit, modifier: Modifier) {
+private fun TypedText(saved: String, number: Boolean, onSave: (String) -> Unit, modifier: Modifier, check: (String) -> String? = { null }) {
     var text by remember { mutableStateOf(saved) }
     var dirty by remember { mutableStateOf(false) }
     val save by rememberUpdatedState(onSave)
     // مؤقت بوقت حقيقي (Main)، مو بساعة الشاشة
     val timer = rememberCoroutineScope { Dispatchers.Main }
     var job by remember { mutableStateOf<Job?>(null) }
-    fun flush() { job?.cancel(); if (dirty) { save(text); dirty = false } }
+    val error = check(text)
+    // الرقم الغلط ما ينحفظ: يبقى على الشاشة مع سطر أحمر لين يتصلّح
+    fun flush() { job?.cancel(); if (dirty && check(text) == null) { save(text); dirty = false } }
     // لو تغيّرت القيمة المحفوظة من مكان ثاني (استيراد مثلًا) والحقل ما فيه كتابة جديدة
     LaunchedEffect(saved) { if (!dirty) text = saved }
     val latest by rememberUpdatedState(text to dirty)
-    DisposableEffect(Unit) { onDispose { if (latest.second) save(latest.first) } }
+    DisposableEffect(Unit) { onDispose { if (latest.second && check(latest.first) == null) save(latest.first) } }
     OutlinedTextField(
         value = text,
         onValueChange = {
-            text = if (number) it.filter { c -> c.isDigit() || c == '.' || c == '-' || c == '٫' }.replace('٫', '.') else it
+            text = if (number) cleanNumber(it) else it
             dirty = true
             job?.cancel()
             job = timer.launch { delay(800); flush() }
         },
         singleLine = number,
+        isError = error != null,
+        supportingText = error?.let { e -> { Text(e, modifier = Modifier.testTag("number-error")) } },
         minLines = if (number) 1 else 2,
         keyboardOptions = KeyboardOptions(
             keyboardType = if (number) KeyboardType.Decimal else KeyboardType.Text,
@@ -237,4 +242,42 @@ fun duration(min: Int): String {
     val hs = when (h) { 0 -> ""; 1 -> "ساعة"; 2 -> "ساعتان"; in 3..10 -> "$h ساعات"; else -> "$h ساعة" }
     val ms = if (m == 0) "" else "$m دقيقة"
     return listOf(hs, ms).filter { it.isNotEmpty() }.joinToString(" و").ifEmpty { "0 دقيقة" }
+}
+
+/** حدود الأرقام: أي رقم برّاها ما ينحفظ. */
+private class Limit(val min: Double, val max: Double, val decimals: Int)
+private val LIMITS = mapOf(
+    "bodyTemp" to Limit(34.0, 43.0, 1),
+    "airTemp" to Limit(-10.0, 55.0, 0),
+)
+/** أي حقل رقم ثاني (من بيانات قديمة): رقم عادي بحد أقصى معقول. */
+private val ANY = Limit(-99999.0, 99999.0, 2)
+
+private fun fmt(v: Double) = if (v % 1.0 == 0.0) v.toLong().toString() else v.toString()
+
+/** يخلي أرقام بس، والسالب في البداية، وفاصلة عشرية وحدة، وبطول معقول. */
+internal fun cleanNumber(raw: String): String {
+    val t = raw.replace('٫', '.').map { c -> if (c in '٠'..'٩') '0' + (c - '٠') else c }.joinToString("")
+    val sb = StringBuilder()
+    t.forEachIndexed { i, c ->
+        when {
+            c.isDigit() -> sb.append(c)
+            c == '-' && i == 0 -> sb.append(c)
+            c == '.' && '.' !in sb -> sb.append(c)
+        }
+    }
+    return sb.toString().take(8)
+}
+
+/** رسالة الخطأ لو الرقم غلط أو برّا الحدود، أو null لو سليم (الفاضي سليم: يمسح القيمة). */
+internal fun numberError(itemId: String, text: String): String? {
+    val t = text.trim()
+    if (t.isEmpty()) return null
+    val l = LIMITS[itemId] ?: ANY
+    val v = t.toDoubleOrNull()
+    val range = "من ${fmt(l.min)} إلى ${fmt(l.max)}"
+    if (v == null || !v.isFinite() || v < l.min || v > l.max) return "الرقم غير صحيح ($range)"
+    val dec = t.substringAfter('.', "").length
+    if (dec > l.decimals) return if (l.decimals == 0) "اكتب رقمًا بدون كسور" else "رقم عشري واحد فقط (مثل 38.5)"
+    return null
 }

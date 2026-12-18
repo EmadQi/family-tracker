@@ -40,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -66,7 +67,7 @@ import kotlin.math.roundToInt
  * الأرقام كلها من data/Summaries.kt (و SummariesTest يقارنها بالقديمة)، وهنا العرض بس.
  * الشكل مؤقت لين مرحلة التصميم.
  */
-enum class SumView(val label: String) { Illness("🤒 المرض"), Fun("🎉 الفعاليات والهوايات"), General("📋 النوم واليوميات") }
+enum class SumView(val label: String) { Illness("🤒 المرض"), Fun("🎉 الفعاليات والهوايات") }
 
 /** اختيارات الملخص: تبقى لو تنقّل المستخدم بين التبويبات. member = null يعني كل الأفراد. */
 data class SumUi(
@@ -86,7 +87,7 @@ data class SumUi(
     companion object {
         val Saver = listSaver<SumUi, Any?>(
             save = { listOf(it.view.name, it.mode.name, it.month, it.year, it.from, it.to, it.member, it.gap, it.allPeriods, it.allEvents) },
-            restore = { SumUi(SumView.valueOf(it[0] as String), Mode.valueOf(it[1] as String), it[2] as String, it[3] as Int, it[4] as String,
+            restore = { SumUi(SumView.entries.firstOrNull { v -> v.name == it[0] } ?: SumView.Illness, Mode.valueOf(it[1] as String), it[2] as String, it[3] as Int, it[4] as String,
                 it[5] as String, it[6] as String?, it[7] as Int, it[8] as Boolean, it[9] as Boolean) },
         )
     }
@@ -146,7 +147,6 @@ fun SummaryScreen(d: FamilyData, u: SumUi, onUi: (SumUi) -> Unit, onOpenDay: (da
                     Summaries.activities(d, d.sections.filter { it.summary == "illness" }, scope, p, today))
                 SumView.Fun -> Computed(u, scope, null, Summaries.fun_(d, scope, p, today),
                     Summaries.activities(d, d.sections.filter { it.summary == "fun" }, scope, p, today, Summaries.FUN_SKIP))
-                SumView.General -> Computed(u, scope, null, null, Summaries.activities(d, d.sections.filter { it.summary == "general" }, scope, p, today))
             }
         }
     }
@@ -176,12 +176,10 @@ private fun Results(d: FamilyData, c: Computed, cu: SumUi, onUi: (SumUi.() -> Su
     when (cu.view) {
         SumView.Illness -> IllnessSummary(d, cu, onUi, c.illness!!, cs, cSingle, onOpenDay)
         SumView.Fun -> FunSummary(d, cu, onUi, c.fun_!!, cs, cSingle, onOpenDay)
-        SumView.General -> Hint("${periodLabel(cu)} · ${if (cSingle) cs[0].name else "كل الأفراد"}")
     }
     if (cu.view == SumView.Illness) Text("تفاصيل صحية — ${periodLabel(cu)}${if (cSingle) " · ${cs[0].name}" else ""}",
         fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
     Activities(d, cu, c.acts, onUi)
-    if (c.acts.isEmpty() && cu.view == SumView.General) PlainCard("sum-general-empty") { Hint("لا توجد أقسام في هذا الملخص.") }
 }
 
 // ---------- اختيار الفترة والأفراد ----------
@@ -322,9 +320,22 @@ private fun Trend(months: List<Pair<String, List<Pair<Int, Color>>>>, u: SumUi, 
     }
 }
 
+/** لون خلفية اليوم ولون رقمه في التقويم (المرض والفعاليات)، نهاري وليلي. */
+private class DayColors(val bg: Color, val fg: Color)
+@Composable
+private fun dayColors(sick: Boolean): DayColors {
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    return when {
+        sick && !dark -> DayColors(Color(0xFFF9DEDC), Color(0xFF8C1D18))
+        sick -> DayColors(Color(0xFF5C2B29), Color(0xFFF9DEDC))
+        !dark -> DayColors(Color(0xFFDDEDE7), Color(0xFF1E4D40))
+        else -> DayColors(Color(0xFF1E3A32), Color(0xFFBFE3D6))
+    }
+}
+
 /** تقويم الشهر (calendarHtml): الأسبوع يبدأ السبت، والأيام الجاية مقفلة. */
 @Composable
-private fun Calendar(month: String, tag: String, cell: @Composable (date: String) -> Pair<Color?, @Composable () -> Unit>, onDay: (String) -> Unit) {
+private fun Calendar(month: String, tag: String, cell: @Composable (date: String) -> Pair<DayColors?, @Composable () -> Unit>, onDay: (String) -> Unit) {
     val first = LocalDate.parse("$month-01")
     val lead = (first.dayOfWeek.value + 1) % 7 // السبت = 0
     val n = first.lengthOfMonth()
@@ -339,12 +350,12 @@ private fun Calendar(month: String, tag: String, cell: @Composable (date: String
                     val (bg, inner) = cell(iso)
                     Column(
                         Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(8.dp))
-                            .background(bg ?: MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                            .background(bg?.bg ?: MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
                             .clickable(enabled = iso <= today) { onDay(iso) }.testTag("$tag-$iso"),
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
                     ) {
-                        Text(iso.substring(8).toInt().toString(), fontWeight = if (iso == today) FontWeight.Bold else FontWeight.Normal,
-                            color = if (iso > today) MaterialTheme.colorScheme.outline else Color.Unspecified, style = MaterialTheme.typography.labelLarge)
+                        Text(iso.substring(8).toInt().toString(), fontWeight = if (iso == today || bg != null) FontWeight.Bold else FontWeight.Normal,
+                            color = bg?.fg ?: if (iso > today) MaterialTheme.colorScheme.outline else Color.Unspecified, style = MaterialTheme.typography.labelLarge)
                         inner()
                     }
                     }
@@ -390,7 +401,7 @@ private fun IllnessSummary(d: FamilyData, u: SumUi, onUi: (SumUi.() -> SumUi) ->
     Hint("🤒 يوم المرض = يوم سُجّل فيه للفرد أي عنصر عليه «علامة مرض»: ${s.indicators.joinToString("، ") { it.name }.ifEmpty { "لا يوجد" }}. الأدوية والفيتامينات لا تُحتسب.")
 
     if (u.mode == Mode.MONTH) SumCard("تقويم ${showMonth(u.month)}", "sum-ill-calendar") {
-        val sick = MaterialTheme.colorScheme.errorContainer
+        val sick = dayColors(sick = true)
         Calendar(u.month, "ill-cal", cell = { iso ->
             val who = s.calendar[iso].orEmpty()
             (if (who.isNotEmpty()) sick else null) to { if (!single && who.isNotEmpty()) Dots(who.map { colorOf(d, it.id) }) }
@@ -457,7 +468,7 @@ private fun Periods(d: FamilyData, cu: SumUi, onUi: (SumUi.() -> SumUi) -> Unit,
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FunSummary(d: FamilyData, u: SumUi, onUi: (SumUi.() -> SumUi) -> Unit, f: Summaries.Fun, scope: List<Member>, single: Boolean, onOpenDay: (String, String?) -> Unit) {
-    val funColor = MaterialTheme.colorScheme.tertiary
+    val funColor = MaterialTheme.colorScheme.primary
     Kpis(
         Triple("${f.totalEvents}", "فعالية عائلية", null),
         Triple("${f.events.size}", "يوم فيه فعالية", null),
@@ -465,7 +476,7 @@ private fun FunSummary(d: FamilyData, u: SumUi, onUi: (SumUi.() -> SumUi) -> Uni
         Triple(f.topHobby ?: "—", "أكثر هواية${if (single) " لـ ${scope[0].name}" else ""}", null),
     )
     if (u.mode == Mode.MONTH) SumCard("تقويم الفعاليات — ${showMonth(u.month)}", "sum-fun-calendar") {
-        val bg = MaterialTheme.colorScheme.tertiaryContainer
+        val bg = dayColors(sick = false)
         Calendar(u.month, "fun-cal", cell = { iso ->
             val v = f.calendar[iso].orEmpty()
             (if (v.isNotEmpty()) bg else null) to { if (v.isNotEmpty()) Text(v.take(3).joinToString("") { iconOf(it).ifEmpty { "•" } }, style = MaterialTheme.typography.labelSmall, maxLines = 1) }

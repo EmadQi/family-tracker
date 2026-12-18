@@ -156,11 +156,11 @@ fun nextReminderText(ms: Long): String {
 }
 
 /** حالة التذكير للشاشة (من SharedPreferences حق أندرويد). */
-data class ReminderView(val on: Boolean, val times: List<String>, val days: Set<Int>, val enabled: Boolean, val next: Long?)
+data class ReminderView(val on: Boolean, val times: List<String>, val days: Set<Int>, val enabled: Boolean, val next: Long?, val todayFilled: Boolean = false)
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun ReminderCard(r: ReminderView, onTurn: (Boolean) -> Unit, onTimes: (List<String>) -> Unit, onDays: (Set<Int>) -> Unit, onEnable: () -> Unit) {
+fun ReminderCard(r: ReminderView, onTurn: (Boolean) -> Unit, onTimes: (List<String>) -> Unit, onDays: (Set<Int>) -> Unit, onEnable: () -> Unit, onTest: () -> Unit) {
     var editing by remember { mutableStateOf<Int?>(null) } // رقم الوقت اللي ينعدّل (أو times.size لوقت جديد)
     val times = r.times.ifEmpty { listOf(io.github.emadqi.familytracker.Reminders.DEFAULT_TIME) }
     PlainCard("reminder-card") {
@@ -207,6 +207,9 @@ fun ReminderCard(r: ReminderView, onTurn: (Boolean) -> Unit, onTimes: (List<Stri
                 "إذا سجّلت قبل موعد التذكير، فلن يصلك تذكير في ذلك اليوم.",
             Modifier.testTag("reminder-next"),
         )
+        if (r.todayFilled) Text("✓ سجّلت يوم اليوم في بياناتك، لذلك لن يصلك تذكير اليوم.", style = MaterialTheme.typography.bodySmall,
+            modifier = Modifier.testTag("reminder-today-filled"))
+        androidx.compose.material3.OutlinedButton(onClick = onTest, modifier = Modifier.fillMaxWidth().testTag("reminder-test")) { Text("جرّب التنبيه الآن") }
     }
     editing?.let { i ->
         val cur = times.getOrNull(i) ?: io.github.emadqi.familytracker.Reminders.DEFAULT_TIME

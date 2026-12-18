@@ -129,11 +129,17 @@ object Reminders {
         areNotificationsEnabled() && getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
     }
 
+    /** «جرّب التنبيه الآن» من الإعدادات: يعرض التنبيه على طول. false لو التنبيهات مقفولة. */
+    fun showNow(c: Context): Boolean = enabled(c) && show(c)
+
+    /** اليوم فيه تسجيل في بياناتي، فما راح ينبّه اليوم. */
+    fun todayFilled(c: Context) = LocalDate.now().toString() in config(c).filled
+
     // الإذن نتأكد منه في أول سطر
     @SuppressLint("MissingPermission")
-    private fun show(c: Context) {
+    private fun show(c: Context): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+            c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false
         createChannel(c)
         val open = Intent(c, MainActivity::class.java).setAction(ACTION_OPEN)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
@@ -148,10 +154,12 @@ object Reminders {
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(PendingIntent.getActivity(c, 0, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
             .setAutoCancel(true)
-        try {
+        return try {
             NotificationManagerCompat.from(c).notify(NOTIFICATION_ID, b.build())
+            true
         } catch (e: Exception) {
             Log.e(TAG, "notify failed", e)
+            false
         }
     }
 }

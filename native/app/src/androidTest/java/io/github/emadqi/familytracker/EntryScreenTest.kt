@@ -110,6 +110,16 @@ class EntryScreenTest {
         // رقم: ينحفظ بعد الكتابة بدون زر
         tag("field-bodyTemp-input").performTextInput("38.5")
         disk { value(it, me, "bodyTemp").toString() == "38.5" }
+        // رقم برّا الحدود (34 إلى 43): سطر أحمر وما ينحفظ، والمحفوظ يبقى 38.5
+        tag("field-bodyTemp-input").performTextClearance()
+        tag("field-bodyTemp-input").performTextInput("999")
+        ui.waitUntilAtLeastOneExists(hasText("الرقم غير صحيح (من 34 إلى 43)"), 5_000)
+        Thread.sleep(1500)
+        disk { value(it, me, "bodyTemp").toString() == "38.5" }
+        tag("field-bodyTemp-input").performTextClearance()
+        tag("field-bodyTemp-input").performTextInput("39.2")
+        disk { value(it, me, "bodyTemp").toString() == "39.2" }
+        ui.onNodeWithTag("number-error", useUnmergedTree = true).assertDoesNotExist()
 
         // النوم: يبدأ 10 م إلى 6 ص
         tag("field-sleep-start").performClick()
@@ -129,6 +139,14 @@ class EntryScreenTest {
         disk { value(it, FAMILY, "eventNote").toString() == "\"عشاء عند الجدة\"" }
         tag("field-airTemp-input").performTextInput("41")
         disk { value(it, FAMILY, "airTemp").toString() == "41" }
+        tag("field-airTemp-input").performTextClearance()
+        tag("field-airTemp-input").performTextInput("70")
+        ui.waitUntilAtLeastOneExists(hasText("الرقم غير صحيح (من -10 إلى 55)"), 5_000)
+        Thread.sleep(1500)
+        disk { value(it, FAMILY, "airTemp").toString() == "41" }
+        tag("field-airTemp-input").performTextClearance()
+        tag("field-airTemp-input").performTextInput("42")
+        disk { value(it, FAMILY, "airTemp").toString() == "42" }
 
         // خيار جديد: ينضاف للقائمة ويتحدد
         tag("field-hobbies-add").performClick()

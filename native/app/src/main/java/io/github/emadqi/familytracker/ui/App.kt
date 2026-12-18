@@ -113,10 +113,12 @@ fun FamilyApp(store: FamilyStore, space: String = Family.MINE, theme: String = "
 
         // التذكير: الإعداد في أندرويد، ونقراه من جديد لما يرجع المستخدم للتطبيق (يمكن غيّر التنبيهات من الإعدادات)
         fun readReminders(): ReminderView = Reminders.config(context).let {
-            ReminderView(it.on, it.times, it.days, Reminders.enabled(context), Reminders.nextAt(context))
+            ReminderView(it.on, it.times, it.days, Reminders.enabled(context), Reminders.nextAt(context), Reminders.todayFilled(context))
         }
         var reminders by remember { mutableStateOf(readReminders()) }
         LifecycleResumeEffect(Unit) { reminders = readReminders(); onPauseOrDispose {} }
+        // الأيام المعبّاة تتحدّث بعد كل حفظ: نقراها من جديد لما تنفتح الإعدادات
+        LaunchedEffect(tab) { if (tab == Tab.Settings) reminders = readReminders() }
         fun setReminders(on: Boolean? = null, times: List<String>? = null, days: List<Int>? = null) {
             scope.launch {
                 val ok = withContext(Dispatchers.IO) {
@@ -269,6 +271,10 @@ fun FamilyApp(store: FamilyStore, space: String = Family.MINE, theme: String = "
                                 },
                                 onTimes = { setReminders(times = it) },
                                 onDays = { setReminders(days = it.toList()) },
+                                onTest = {
+                                    if (!Reminders.showNow(context)) { enableNotifications(); reminders = readReminders() }
+                                    else say("تم إرسال تنبيه تجريبي")
+                                },
                                 onEnable = { enableNotifications() },
                             )
                             DemoCard(

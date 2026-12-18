@@ -128,12 +128,9 @@ class SummaryScreenTest {
         ui.waitUntilAtLeastOneExists(hasText("${f.events.size}"), 20_000)
         tag("sum-fun-attendance"); tag("sum-fun-events"); tag("sum-fun-hobbies")
 
-        // النوم واليوميات: كل قسم له بطاقة
-        tag("sum-view-general").performClick()
-        waitTag("sum-act-sleep")
-        tag("sum-cell-sleep")
-        waitText("ساعة في المتوسط")
-        tag("sum-act-weather")
+        // ملخص «النوم واليوميات» انشال (طلب عماد 18 ديسمبر): ملخصين بس
+        ui.onNodeWithTag("sum-view-general").assertDoesNotExist()
+        ui.onNodeWithText("📋 النوم واليوميات").assertDoesNotExist()
 
         // كل الفترة ثم الضغط على شهر في الرسم يفتح الشهر
         tag("sum-view-illness").performClick()
