@@ -120,6 +120,9 @@ private fun periodLabel(u: SumUi) = when (u.mode) {
 
 /** كل الحسابات مرة وحدة في الخلفية (18 ألف سجل) عشان ما تعلّق الشاشة. */
 private class Computed(
+    /** الاختيارات والأفراد اللي انحسبت لها الأرقام: نعرض بها هي، مو باللي على الشاشة الحين (لين يخلص الحساب الجديد). */
+    val ui: SumUi,
+    val scope: List<Member>,
     val illness: Summaries.Illness?,
     val fun_: Summaries.Fun?,
     val acts: List<Summaries.SectionCells>,
@@ -139,11 +142,11 @@ fun SummaryScreen(d: FamilyData, u: SumUi, onUi: (SumUi) -> Unit, onOpenDay: (da
         value = withContext(Dispatchers.Default) {
             val p = u.pick
             when (u.view) {
-                SumView.Illness -> Computed(Summaries.illness(d, scope, p, u.gap, today), null,
+                SumView.Illness -> Computed(u, scope, Summaries.illness(d, scope, p, u.gap, today), null,
                     Summaries.activities(d, d.sections.filter { it.summary == "illness" }, scope, p, today))
-                SumView.Fun -> Computed(null, Summaries.fun_(d, scope, p, today),
+                SumView.Fun -> Computed(u, scope, null, Summaries.fun_(d, scope, p, today),
                     Summaries.activities(d, d.sections.filter { it.summary == "fun" }, scope, p, today, Summaries.FUN_SKIP))
-                SumView.General -> Computed(null, null, Summaries.activities(d, d.sections.filter { it.summary == "general" }, scope, p, today))
+                SumView.General -> Computed(u, scope, null, null, Summaries.activities(d, d.sections.filter { it.summary == "general" }, scope, p, today))
             }
         }
     }
@@ -158,15 +161,18 @@ fun SummaryScreen(d: FamilyData, u: SumUi, onUi: (SumUi) -> Unit, onOpenDay: (da
         Controls(d, u, onUi, today)
         val c = computed
         if (c == null) { Hint("جارٍ الحساب…"); return@Column }
-        when (u.view) {
-            SumView.Illness -> IllnessSummary(d, u, onUi, c.illness!!, scope, single, onOpenDay)
-            SumView.Fun -> FunSummary(d, u, onUi, c.fun_!!, scope, single, onOpenDay)
-            SumView.General -> Hint("${periodLabel(u)} · ${if (single) scope[0].name else "كل الأفراد"}")
+        // نعرض بالاختيارات اللي انحسبت لها الأرقام (c.ui و c.scope)، والضغط يعدّل الاختيارات الحالية (u)
+        val cu = c.ui; val cs = c.scope; val cSingle = cs.size == 1 && cu.member != null
+        val upd: (SumUi.() -> SumUi) -> Unit = { f -> onUi(u.f()) }
+        when (cu.view) {
+            SumView.Illness -> IllnessSummary(d, cu, upd, c.illness!!, cs, cSingle, onOpenDay)
+            SumView.Fun -> FunSummary(d, cu, upd, c.fun_!!, cs, cSingle, onOpenDay)
+            SumView.General -> Hint("${periodLabel(cu)} · ${if (cSingle) cs[0].name else "كل الأفراد"}")
         }
-        if (u.view == SumView.Illness) Text("تفاصيل صحية — ${periodLabel(u)}${if (single) " · ${scope[0].name}" else ""}",
+        if (cu.view == SumView.Illness) Text("تفاصيل صحية — ${periodLabel(cu)}${if (cSingle) " · ${cs[0].name}" else ""}",
             fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium)
-        Activities(d, u, c.acts, onUi)
-        if (c.acts.isEmpty() && u.view == SumView.General) PlainCard("sum-general-empty") { Hint("لا توجد أقسام في هذا الملخص.") }
+        Activities(d, cu, c.acts, upd)
+        if (c.acts.isEmpty() && cu.view == SumView.General) PlainCard("sum-general-empty") { Hint("لا توجد أقسام في هذا الملخص.") }
     }
 }
 
@@ -279,7 +285,7 @@ private fun Bars(top: List<Analytics.Count>, limit: Int, color: Color = Material
 
 /** أعمدة شهرية (trendHtml): لكل شهر أجزاء ملوّنة، والضغط يفتح الشهر. */
 @Composable
-private fun Trend(months: List<Pair<String, List<Pair<Int, Color>>>>, u: SumUi, onUi: (SumUi) -> Unit, tag: String) {
+private fun Trend(months: List<Pair<String, List<Pair<Int, Color>>>>, u: SumUi, onUi: (SumUi.() -> SumUi) -> Unit, tag: String) {
     val totals = months.map { m -> m.second.sumOf { it.first } }
     val max = maxOf(1, totals.maxOrNull() ?: 0)
     val cur = LocalDate.now().toString().take(7)
@@ -290,7 +296,7 @@ private fun Trend(months: List<Pair<String, List<Pair<Int, Color>>>>, u: SumUi, 
             Column(
                 Modifier.weight(1f).fillMaxHeight().clip(RoundedCornerShape(4.dp))
                     .background(if (sel) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-                    .clickable(enabled = ym <= cur) { onUi(u.copy(mode = Mode.MONTH, month = ym)) }
+                    .clickable(enabled = ym <= cur) { onUi { copy(mode = Mode.MONTH, month = ym) } }
                     .semantics { contentDescription = "${showMonth(ym)}: ${totals[i]}" }
                     .testTag("$tag-$ym"),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -359,7 +365,7 @@ private fun Dots(colors: List<Color>) = Row(horizontalArrangement = Arrangement.
 
 // ---------- ملخص المرض ----------
 @Composable
-private fun IllnessSummary(d: FamilyData, u: SumUi, onUi: (SumUi) -> Unit, s: Summaries.Illness, scope: List<Member>, single: Boolean, onOpenDay: (String, String?) -> Unit) {
+private fun IllnessSummary(d: FamilyData, u: SumUi, onUi: (SumUi.() -> SumUi) -> Unit, s: Summaries.Illness, scope: List<Member>, single: Boolean, onOpenDay: (String, String?) -> Unit) {
     val k4 = if (u.mode == Mode.MONTH) {
         val diff = s.calDays - (s.prevDays ?: 0)
         Triple(if (diff == 0) "بدون تغيير" else if (diff > 0) "$diff أكثر" else "${-diff} أقل",
@@ -392,7 +398,7 @@ private fun IllnessSummary(d: FamilyData, u: SumUi, onUi: (SumUi) -> Unit, s: Su
     if (u.mode != Mode.MONTH) SumCard("أكثر الأشهر مرضًا", "sum-ill-top") {
         if (s.topMonths.isEmpty()) Hint("لا توجد أيام مرض في هذه الفترة.")
         else Bars(s.topMonths.take(5).map { Analytics.Count(it.month, it.count) }, 5, MaterialTheme.colorScheme.error,
-            onClick = { onUi(u.copy(mode = Mode.MONTH, month = it)) }, label = ::showMonth)
+            onClick = { onUi { copy(mode = Mode.MONTH, month = it) } }, label = ::showMonth)
     }
 
     SumCard("مقارنة الأفراد — ${periodLabel(u)}", "sum-ill-compare") {
@@ -425,7 +431,7 @@ private fun IllnessSummary(d: FamilyData, u: SumUi, onUi: (SumUi) -> Unit, s: Su
                 Text(daysWord(p.period.length), style = MaterialTheme.typography.labelLarge)
             }
         }
-        if (s.periods.size > limit) TextButton(onClick = { onUi(u.copy(allPeriods = !u.allPeriods)) }, modifier = Modifier.testTag("sum-periods-all")) {
+        if (s.periods.size > limit) TextButton(onClick = { onUi { copy(allPeriods = !allPeriods) } }, modifier = Modifier.testTag("sum-periods-all")) {
             Text(if (u.allPeriods) "عرض أقل" else "عرض الكل (${s.periods.size})")
         }
     }
@@ -434,7 +440,7 @@ private fun IllnessSummary(d: FamilyData, u: SumUi, onUi: (SumUi) -> Unit, s: Su
 // ---------- ملخص الفعاليات والهوايات ----------
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun FunSummary(d: FamilyData, u: SumUi, onUi: (SumUi) -> Unit, f: Summaries.Fun, scope: List<Member>, single: Boolean, onOpenDay: (String, String?) -> Unit) {
+private fun FunSummary(d: FamilyData, u: SumUi, onUi: (SumUi.() -> SumUi) -> Unit, f: Summaries.Fun, scope: List<Member>, single: Boolean, onOpenDay: (String, String?) -> Unit) {
     val funColor = MaterialTheme.colorScheme.tertiary
     Kpis(
         Triple("${f.totalEvents}", "فعالية عائلية", null),
@@ -481,7 +487,7 @@ private fun FunSummary(d: FamilyData, u: SumUi, onUi: (SumUi) -> Unit, f: Summar
                 e.note?.let { Hint(it) }
             }
         }
-        if (f.events.size > limit) TextButton(onClick = { onUi(u.copy(allEvents = !u.allEvents)) }, modifier = Modifier.testTag("sum-events-all")) {
+        if (f.events.size > limit) TextButton(onClick = { onUi { copy(allEvents = !allEvents) } }, modifier = Modifier.testTag("sum-events-all")) {
             Text(if (u.allEvents) "عرض أقل" else "عرض الكل (${f.events.size})")
         }
     }
@@ -506,7 +512,7 @@ private fun FunSummary(d: FamilyData, u: SumUi, onUi: (SumUi) -> Unit, f: Summar
 
 // ---------- تفاصيل الأقسام ----------
 @Composable
-private fun Activities(d: FamilyData, u: SumUi, acts: List<Summaries.SectionCells>, onUi: (SumUi) -> Unit) {
+private fun Activities(d: FamilyData, u: SumUi, acts: List<Summaries.SectionCells>, onUi: (SumUi.() -> SumUi) -> Unit) {
     val names = d.members.associate { it.id to it.name }
     acts.forEach { sec ->
         SumCard(sec.section.name + if (sec.section.scope == "family") "  · 🏠 مشترك للعائلة" else "", "sum-act-${sec.section.id}") {
@@ -541,14 +547,14 @@ private fun Big(value: String, label: String) = Row(verticalAlignment = Alignmen
 
 /** رسم صغير لكل عنصر: المتوسط الشهري للأرقام والأوقات، وعدد التسجيلات لغيرها (sparkHtml). */
 @Composable
-private fun Spark(cell: Summaries.Cell, u: SumUi, onUi: (SumUi) -> Unit) {
+private fun Spark(cell: Summaries.Cell, u: SumUi, onUi: (SumUi.() -> SumUi) -> Unit) {
     val max = cell.spark.maxOfOrNull { it.second } ?: 0.0
     if (max <= 0.0) return
     val color = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
     Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
         cell.spark.forEach { (m, v) ->
             val sel = u.mode == Mode.MONTH && m == u.month
-            Column(Modifier.weight(1f).fillMaxHeight().clickable { onUi(u.copy(mode = Mode.MONTH, month = m)) }, horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.weight(1f).fillMaxHeight().clickable { onUi { copy(mode = Mode.MONTH, month = m) } }, horizontalAlignment = Alignment.CenterHorizontally) {
                 Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.Bottom) {
                     val h = if (v > 0) maxOf(0.06f, (v / max).toFloat()) else 0f
                     if (h < 1f) Spacer(Modifier.weight(1f - h))
