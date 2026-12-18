@@ -65,9 +65,10 @@ class EntryScreenTest {
         val until = System.currentTimeMillis() + 10_000
         while (System.currentTimeMillis() < until) {
             ui.waitForIdle()
-            // readAll يقرأ من القاعدة نفسها (مو من اللي في الشاشة)
-            last = Family.store(TestFiles.app).readAll()
-            if (last != null && check(last)) return last
+            // readAll يقرأ من القاعدة نفسها، و state هو اللي في الشاشة: ننتظر الاثنين
+            val store = Family.store(TestFiles.app)
+            last = store.readAll()
+            if (last != null && check(last) && check(store.state.value.data)) { ui.waitForIdle(); return last }
             Thread.sleep(200)
         }
         throw AssertionError("ما وصل للقاعدة: $last")
@@ -168,6 +169,8 @@ class EntryScreenTest {
         ui.onNodeWithTag("member-new").performTextInput("يوسف")
         ui.onNodeWithTag("member-add").performClick()
         disk { d -> d.members.map { it.name } == listOf("ليان", "يوسف") }
+        // رسالة «تمت إضافة…» تحت الشاشة: ننتظرها تختفي عشان ما تغطي الأزرار
+        ui.waitUntilDoesNotExist(hasText("تمت إضافة يوسف ✓"), 10_000)
 
         ui.onNodeWithTag("member-name-1").performTextClearance()
         ui.onNodeWithTag("member-name-1").performTextInput("يوسف الصغير")
