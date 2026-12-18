@@ -38,7 +38,7 @@ instrument() { # يشغّل اختبارات ويتأكد إنها نجحت
   fi
 }
 
-step "اختبارات الحفظ والاستيراد وشاشة اليوم والمرحلة 2 والتذكير (StoreTest و ImportScreenTest و EntryScreenTest و Phase2Test و ReminderTest)"
+step "اختبارات الحفظ والاستيراد وشاشة اليوم والمرحلة 2 والتذكير والملخص (StoreTest و ImportScreenTest و EntryScreenTest و Phase2Test و ReminderTest و SummaryScreenTest)"
 instrument all -e notClass $PKG.KillTest,$PKG.ReminderUpdate
 
 step "قتل التطبيق: نحفظ (استيراد وتعديلات صغيرة)، نوقفه إجباريًا، ونفتح من جديد"
@@ -72,11 +72,13 @@ for mode in no yes; do
   name=$([ $mode = no ] && echo light || echo dark)
   adb exec-out screencap -p > "$OUT/$name.png"
   echo "✓ $name.png"
-  # تبويب المشاركة والإعدادات (الشريط تحت: نضغط بالنسبة لعرض الشاشة)
+  # باقي التبويبات (الشريط تحت فيه 4 من اليمين: اليوم، الملخص، المشاركة، الإعدادات)
   read -r W H < <(adb shell wm size | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1 \2/p' | tail -1)
-  adb shell input tap $((W / 2)) $((H - H / 16)); sleep 2
+  adb shell input tap $((W * 5 / 8)) $((H - H / 16)); sleep 3
+  adb exec-out screencap -p > "$OUT/$name-summary.png"
+  adb shell input tap $((W * 3 / 8)) $((H - H / 16)); sleep 2
   adb exec-out screencap -p > "$OUT/$name-share.png"
-  adb shell input tap $((W / 6)) $((H - H / 16)); sleep 2
+  adb shell input tap $((W / 8)) $((H - H / 16)); sleep 2
   adb exec-out screencap -p > "$OUT/$name-settings.png"
 done
 adb shell cmd uimode night no

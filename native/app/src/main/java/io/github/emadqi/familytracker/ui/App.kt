@@ -81,7 +81,7 @@ private sealed interface ImportStep {
     data object Saving : ImportStep
 }
 
-private enum class Tab(val label: String, val icon: String) { Entry("اليوم", "📝"), Share("المشاركة", "📤"), Settings("الإعدادات", "⚙️") }
+private enum class Tab(val label: String, val icon: String) { Entry("اليوم", "📝"), Summary("الملخص", "📊"), Share("المشاركة", "📤"), Settings("الإعدادات", "⚙️") }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -95,6 +95,7 @@ fun FamilyApp(store: FamilyStore, space: String = Family.MINE, theme: String = "
         var step by remember { mutableStateOf<ImportStep?>(null) }
         var tab by rememberSaveable { mutableStateOf(Tab.Entry) }
         var date by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
+        var sum by rememberSaveable(stateSaver = SumUi.Saver) { mutableStateOf(SumUi()) }
         val enabled = state.status == FamilyStore.Status.Ok || state.status == FamilyStore.Status.SaveFailed
         var busy by remember { mutableStateOf<String?>(null) }
         // النسخة التلقائية: تتحدّث بعد كل تغيير في البيانات، وبعد «حذف النسخة» (snapTick)
@@ -210,6 +211,14 @@ fun FamilyApp(store: FamilyStore, space: String = Family.MINE, theme: String = "
                             addMember = { name -> save { store.addMember(name) } },
                             gotoSettings = { tab = Tab.Settings },
                         ),
+                    )
+                    Tab.Summary -> SummaryScreen(
+                        d, sum, onUi = { sum = it },
+                        // الضغط على يوم في الملخص يفتحه في «اليوم» (ومع الفرد لو معروف)
+                        onOpenDay = { day, memberId ->
+                            if (memberId != null && memberId != d.currentMemberId && enabled) save { store.setCurrentMember(memberId) }
+                            date = day; tab = Tab.Entry
+                        },
                     )
                     Tab.Share -> ShareScreen(
                         d, enabled = enabled && step == null,
