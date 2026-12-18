@@ -25,7 +25,7 @@ import java.time.Instant
  * 2) كل كتابة في Transaction وحدة، وبعدها نقرأ من القاعدة ونقارن. لو فيه أي فرق: status = SaveFailed (الشريط الأحمر).
  * 3) قبل «استبدال الكل»: نسخة تلقائية (files/undo.json). لو ما انحفظت النسخة، ما نستبدل.
  */
-class FamilyStore(private val db: FamilyDb, private val filesDir: File) {
+class FamilyStore(private val db: FamilyDb, private val filesDir: File, private val undoName: String = "undo.json") {
     enum class Status { Loading, Ok, SaveFailed, Corrupt }
 
     data class State(
@@ -295,7 +295,32 @@ class FamilyStore(private val db: FamilyDb, private val filesDir: File) {
     }
 
     // ---------- النسخة التلقائية ----------
-    val snapshotFile get() = File(filesDir, "undo.json")
+    val snapshotFile get() = File(filesDir, undoName)
+
+    /** وقت النسخة التلقائية (exportedAt داخلها)، أو null لو ما فيه نسخة. */
+    fun snapshotTime(): String? = try {
+        if (!snapshotFile.exists()) null
+        else (Codec.json.parseToJsonElement(snapshotFile.readText()) as? kotlinx.serialization.json.JsonObject)
+            ?.get("exportedAt")?.let { (it as? JsonPrimitive)?.content } ?: ""
+    } catch (e: Exception) { "" }
+
+    /**
+     * «استرجاع بياناتي»: يرجّع البيانات كما كانت قبل آخر «استبدال الكل». ما ياخذ نسخة جديدة فوقها،
+     * ولو انحفظ وتأكد تنمسح النسخة (مثل النسخة القديمة).
+     */
+    suspend fun restoreSnapshot(): Result = lock.withLock {
+        if (_state.value.status == Status.Corrupt) return Result.Failed(CORRUPT_MSG)
+        val text = try { withContext(Dispatchers.IO) { snapshotFile.readText() } } catch (e: Exception) { return Result.Failed("النسخة التلقائية غير موجودة") }
+        val d = when (val p = Codec.parseFile(text)) {
+            is Codec.Parsed.Data -> p.data
+            else -> return Result.Failed("النسخة التلقائية تالفة، وتعذّر استرجاعها")
+        }
+        if (!commit(d.copy(currentMemberId = d.members.firstOrNull()?.id))) return Result.Failed(SAVE_FAILED_MSG)
+        withContext(Dispatchers.IO) { snapshotFile.delete() }
+        Result.Ok(d.members.size, d.entries.size)
+    }
+
+    fun deleteSnapshot() = snapshotFile.delete()
 
     /** يكتب نسخة من البيانات الحالية ويقراها ويتأكد. AtomicFile: النسخة القديمة ما تتلف لو انقطع الكتابة. */
     private fun takeSnapshot(): Boolean = try {

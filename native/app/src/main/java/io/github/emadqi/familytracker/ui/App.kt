@@ -53,6 +53,8 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.emadqi.familytracker.BuildConfigInfo
+import io.github.emadqi.familytracker.Family
+import androidx.compose.foundation.isSystemInDarkTheme
 import io.github.emadqi.familytracker.data.Codec
 import io.github.emadqi.familytracker.data.Crypto
 import io.github.emadqi.familytracker.data.FamilyData
@@ -81,8 +83,9 @@ private enum class Tab(val label: String, val icon: String) { Entry("اليوم"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FamilyApp(store: FamilyStore) {
-    FamilyTheme {
+fun FamilyApp(store: FamilyStore, space: String = Family.MINE, theme: String = "auto") {
+    val dark = when (theme) { "light" -> false; "dark" -> true; else -> isSystemInDarkTheme() }
+    FamilyTheme(dark = dark) {
         val state by store.state.collectAsStateWithLifecycle()
         val scope = rememberCoroutineScope()
         val context = LocalContext.current
@@ -91,6 +94,11 @@ fun FamilyApp(store: FamilyStore) {
         var tab by rememberSaveable { mutableStateOf(Tab.Entry) }
         var date by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
         val enabled = state.status == FamilyStore.Status.Ok || state.status == FamilyStore.Status.SaveFailed
+        var busy by remember { mutableStateOf<String?>(null) }
+        // النسخة التلقائية: تتحدّث بعد كل تغيير في البيانات، وبعد «حذف النسخة» (snapTick)
+        var snapTick by remember { mutableStateOf(0) }
+        val snapTime = remember(state.data, snapTick) { store.snapshotTime() }
+        val version = BuildConfigInfo.versionName(context)
 
         LaunchedEffect(Unit) { store.load() }
 
@@ -134,7 +142,16 @@ fun FamilyApp(store: FamilyStore) {
                 Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                SaveBar(state) { scope.launch { if (store.retry()) say("تم الحفظ ✓") } }
+                if (space == Family.DEMO) DemoBanner { Family.setSpace(context, Family.MINE) }
+                SaveBar(
+                    state,
+                    onRetry = { scope.launch { if (store.retry()) say("تم الحفظ ✓") } },
+                    // نسخة احتياطية من اللي على الشاشة (حتى لو الحفظ فشل): قائمة المشاركة
+                    onBackup = {
+                        val text = Codec.toJson(state.data, Instant.now().toString()).toString()
+                        if (!Export.share(context, "family-tracker-${LocalDate.now()}.json", text)) say("تعذّرت المشاركة")
+                    },
+                )
                 if (state.status == FamilyStore.Status.Loading) { Text("جارٍ التحميل…"); return@Column }
                 val d = state.data
                 when (tab) {
@@ -150,6 +167,21 @@ fun FamilyApp(store: FamilyStore) {
                     )
                     Tab.Share -> ShareScreen(
                         d, enabled = enabled && step == null,
+                        undo = {
+                            if (snapTime != null) UndoCard(
+                                time = snapTime.takeIf { it.length >= 10 }?.let { showDate(it.take(10)) } ?: "وقت غير معروف",
+                                enabled = enabled,
+                                onRestore = {
+                                    scope.launch {
+                                        when (val r = store.restoreSnapshot()) {
+                                            is FamilyStore.Result.Ok -> say("تم استرجاع بياناتك ✓")
+                                            is FamilyStore.Result.Failed -> say(r.message)
+                                        }
+                                    }
+                                },
+                                onDelete = { store.deleteSnapshot(); snapTick++; say("تم حذف النسخة التلقائية") },
+                            )
+                        },
                         onImport = { picker.launch(arrayOf("*/*")) },
                         onExport = { ids, toDownloads ->
                             scope.launch {
@@ -165,7 +197,25 @@ fun FamilyApp(store: FamilyStore) {
                         },
                     )
                     Tab.Settings -> SettingsScreen(
-                        d, enabled = enabled, version = BuildConfigInfo.versionName(context),
+                        d, enabled = enabled, version = version,
+                        extra = {
+                            DemoCard(
+                                space = space, hasDemo = Family.hasDemo(context),
+                                onLoad = {
+                                    busy = "جارٍ تجهيز العائلة التجريبية…"
+                                    scope.launch {
+                                        val r = Family.loadDemo(context) // يغيّر المساحة: الشاشة كلها تنبني من جديد
+                                        busy = null
+                                        if (r is FamilyStore.Result.Failed) say(r.message)
+                                    }
+                                },
+                                onOpen = { Family.setSpace(context, Family.DEMO) },
+                                onLeave = { Family.setSpace(context, Family.MINE) },
+                                onDelete = { Family.deleteDemo(context) },
+                            )
+                            ThemeCard(theme) { Family.setTheme(context, it) }
+                            FeedbackCard { if (!openFeedback(context, version)) say("تعذّر فتح النموذج") }
+                        },
                         onAdd = { name -> save { store.addMember(name).also { if (it) scope.launch { snack.showSnackbar("تمت إضافة ${name.trim()} ✓") } } } },
                         onRename = { id, name -> save { store.renameMember(id, name) } },
                         onDelete = { id -> save { store.deleteMember(id) } },
@@ -174,6 +224,7 @@ fun FamilyApp(store: FamilyStore) {
             }
         }
 
+        busy?.let { Busy(it) }
         when (val s = step) {
             null -> {}
             ImportStep.Reading, ImportStep.Saving -> Busy(if (s == ImportStep.Saving) "جارٍ الحفظ…" else "جارٍ قراءة الملف…")
@@ -216,13 +267,16 @@ fun FamilyApp(store: FamilyStore) {
 
 /** الشريط الأحمر: يبقى ظاهر لين ينحل الحفظ (ما يختفي بعد ثواني). */
 @Composable
-private fun SaveBar(state: FamilyStore.State, onRetry: () -> Unit) {
+private fun SaveBar(state: FamilyStore.State, onRetry: () -> Unit, onBackup: () -> Unit) {
     if (state.status != FamilyStore.Status.SaveFailed && state.status != FamilyStore.Status.Corrupt) return
     Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().testTag("savebar")) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("⚠️ ${state.error}", color = MaterialTheme.colorScheme.onErrorContainer, fontWeight = FontWeight.Bold)
             if (state.status == FamilyStore.Status.SaveFailed) {
-                Button(onClick = onRetry) { Text("إعادة المحاولة") }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(onClick = onRetry, modifier = Modifier.testTag("savebar-retry")) { Text("إعادة المحاولة") }
+                    androidx.compose.material3.OutlinedButton(onClick = onBackup, modifier = Modifier.testTag("savebar-backup")) { Text("نسخة احتياطية") }
+                }
             }
         }
     }

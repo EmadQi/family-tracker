@@ -32,7 +32,7 @@ import androidx.compose.ui.unit.dp
 import io.github.emadqi.familytracker.data.FamilyData
 import io.github.emadqi.familytracker.data.Member
 
-/** الإعدادات: أفراد العائلة (إضافة وتعديل الاسم وحذف). الباقي (التذكير والمظهر…) في المرحلة 2. */
+/** الإعدادات: أفراد العائلة (إضافة وتعديل الاسم وحذف)، ثم البطاقات الباقية (العائلة التجريبية والمظهر و«راسل المبرمج»). */
 @Composable
 fun SettingsScreen(
     d: FamilyData,
@@ -41,6 +41,7 @@ fun SettingsScreen(
     onAdd: (String) -> Unit,
     onRename: (String, String) -> Unit,
     onDelete: (String) -> Unit,
+    extra: @Composable () -> Unit = {},
 ) {
     var deleting by remember { mutableStateOf<Member?>(null) }
     var newName by remember { mutableStateOf("") }
@@ -66,6 +67,7 @@ fun SettingsScreen(
                 }
             }
         }
+        extra()
         Hint("النسخة $version", Modifier.align(Alignment.CenterHorizontally))
     }
     deleting?.let { m ->

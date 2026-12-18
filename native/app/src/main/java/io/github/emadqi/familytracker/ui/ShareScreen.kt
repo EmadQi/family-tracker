@@ -29,7 +29,7 @@ import io.github.emadqi.familytracker.data.FamilyData
 
 /** «المشاركة»: البيانات، والتصدير (نسخة احتياطية)، والاستيراد. */
 @Composable
-fun ShareScreen(d: FamilyData, enabled: Boolean, onImport: () -> Unit, onExport: (memberIds: Set<String>, toDownloads: Boolean) -> Unit) {
+fun ShareScreen(d: FamilyData, enabled: Boolean, undo: @Composable () -> Unit = {}, onImport: () -> Unit, onExport: (memberIds: Set<String>, toDownloads: Boolean) -> Unit) {
     // الأفراد اللي ما ينصدّرون (الافتراضي: الكل ينصدّر، والفرد الجديد ينصدّر تلقائيًا)
     var skip by remember { mutableStateOf(emptySet<String>()) }
     val ids = d.members.map { it.id }.filter { it !in skip }.toSet()
@@ -65,6 +65,7 @@ fun ShareScreen(d: FamilyData, enabled: Boolean, onImport: () -> Unit, onExport:
                 Button(onClick = onImport, enabled = enabled, modifier = Modifier.testTag("import")) { Text("اختيار ملف") }
             }
         }
+        undo()
         DataCard(d)
     }
 }

@@ -28,7 +28,10 @@ object TestFiles {
     fun wipe() {
         Family.resetForTests()
         app.deleteDatabase(FamilyDb.MINE)
+        app.deleteDatabase(Family.DEMO_DB)
         File(app.filesDir, "undo.json").delete()
+        File(app.filesDir, "undo-demo.json").delete()
+        app.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().clear().commit()
         File(app.filesDir, "broken").deleteRecursively()
     }
 

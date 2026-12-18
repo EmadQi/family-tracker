@@ -254,7 +254,7 @@ object Codec {
         data class Bad(val message: String) : Parsed
     }
 
-    private val json = Json { isLenient = false }
+    internal val json = Json { isLenient = false }
 
     fun parseFile(text: String): Parsed {
         val root = try { json.parseToJsonElement(text) } catch (e: Exception) { return Parsed.Bad("الملف غير صالح") }

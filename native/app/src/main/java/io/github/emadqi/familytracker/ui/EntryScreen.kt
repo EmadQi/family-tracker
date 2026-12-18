@@ -70,7 +70,7 @@ class EntryActions(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EntryScreen(d: FamilyData, date: String, onDate: (String) -> Unit, enabled: Boolean, act: EntryActions) {
-    if (d.members.isEmpty()) { FirstMember(enabled, act.addMember); return }
+    if (d.members.isEmpty()) { FirstMember(enabled, act.addMember, act.gotoSettings); return }
     val today = LocalDate.now().toString()
     val m = d.members.firstOrNull { it.id == d.currentMemberId } ?: d.members.first()
     var adding by remember { mutableStateOf<Pair<String, Item>?>(null) } // (لمين، العنصر)
@@ -207,7 +207,7 @@ fun formatValue(it: Item, v: JsonElement, d: FamilyData): String = when (it.type
 
 /** أول فتح: ما فيه أفراد. */
 @Composable
-private fun FirstMember(enabled: Boolean, onAdd: (String) -> Unit) {
+private fun FirstMember(enabled: Boolean, onAdd: (String) -> Unit, onTryDemo: () -> Unit) {
     var name by remember { mutableStateOf("") }
     Column(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("👨‍👩‍👧‍👦", style = MaterialTheme.typography.displayMedium)
@@ -220,6 +220,7 @@ private fun FirstMember(enabled: Boolean, onAdd: (String) -> Unit) {
             modifier = Modifier.fillMaxWidth().testTag("first-name"),
         )
         Button(onClick = { onAdd(name); name = "" }, enabled = enabled && name.isNotBlank(), modifier = Modifier.fillMaxWidth().testTag("first-add")) { Text("إضافة") }
+        TextButton(onClick = onTryDemo, modifier = Modifier.testTag("first-demo")) { Text("أو جرّب العائلة التجريبية (من الإعدادات)") }
     }
 }
 
