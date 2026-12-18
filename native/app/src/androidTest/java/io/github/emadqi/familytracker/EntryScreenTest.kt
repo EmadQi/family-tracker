@@ -25,7 +25,6 @@ import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ActivityScenario
 import androidx.test.espresso.intent.Intents
-import androidx.test.espresso.intent.Intents.intended
 import androidx.test.espresso.intent.Intents.intending
 import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -173,6 +172,7 @@ class EntryScreenTest {
         ui.onNodeWithTag("member-name-1").performTextClearance()
         ui.onNodeWithTag("member-name-1").performTextInput("يوسف الصغير")
         ui.onNodeWithTag("member-name-1").performImeAction()
+        ui.waitForIdle()
         val d = disk { d -> d.members.map { it.name } == listOf("ليان", "يوسف الصغير") }
         val yousef = d.members[1].id
 
@@ -219,8 +219,12 @@ class EntryScreenTest {
         intending(hasAction(Intent.ACTION_CHOOSER)).respondWith(Instrumentation.ActivityResult(Activity.RESULT_OK, null))
         ui.onNodeWithTag("tab-share").performClick()
         ui.onNodeWithTag("export-share").performClick()
-        ui.waitForIdle()
-        intended(hasAction(Intent.ACTION_CHOOSER))
+        val until = System.currentTimeMillis() + 10_000
+        while (Intents.getIntents().none { it.action == Intent.ACTION_CHOOSER } && System.currentTimeMillis() < until) Thread.sleep(200)
+        val chooser = Intents.getIntents().firstOrNull { it.action == Intent.ACTION_CHOOSER }
+        assertNotNull("قائمة المشاركة ما انفتحت", chooser)
+        val send = androidx.core.content.IntentCompat.getParcelableExtra(chooser!!, Intent.EXTRA_INTENT, Intent::class.java)!!
+        assertEquals("application/json", send.type)
     }
 
     @Test fun backReturnsToToday() {
@@ -228,7 +232,7 @@ class EntryScreenTest {
         addFirst("ليان")
         ui.onNodeWithTag("tab-settings").performClick()
         ui.waitUntilAtLeastOneExists(hasTestTag("member-new"), 5_000)
-        androidx.test.espresso.Espresso.pressBack()
+        scenario!!.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         ui.waitUntilAtLeastOneExists(hasText("يوم العائلة"), 5_000)
     }
 

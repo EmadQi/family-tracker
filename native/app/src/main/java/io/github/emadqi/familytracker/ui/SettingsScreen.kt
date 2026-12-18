@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -43,6 +44,7 @@ fun SettingsScreen(
 ) {
     var deleting by remember { mutableStateOf<Member?>(null) }
     var newName by remember { mutableStateOf("") }
+    val focus = LocalFocusManager.current
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -57,7 +59,7 @@ fun SettingsScreen(
                     OutlinedTextField(
                         value = newName, onValueChange = { newName = it.take(60) }, singleLine = true, label = { Text("اسم فرد جديد") },
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { if (newName.isNotBlank()) { onAdd(newName); newName = "" } }),
+                        keyboardActions = KeyboardActions(onDone = { if (newName.isNotBlank()) { onAdd(newName); newName = "" }; focus.clearFocus() }),
                         modifier = Modifier.weight(1f).testTag("member-new"),
                     )
                     Button(onClick = { onAdd(newName); newName = "" }, enabled = enabled && newName.isNotBlank(), modifier = Modifier.testTag("member-add")) { Text("إضافة") }
@@ -86,12 +88,13 @@ fun SettingsScreen(
 private fun MemberRow(m: Member, index: Int, enabled: Boolean, onRename: (String) -> Unit, onDelete: () -> Unit) {
     var name by remember { mutableStateOf(m.name) }
     LaunchedEffect(m.name) { name = m.name }
+    val focus = LocalFocusManager.current
     fun commit() { if (name.isNotBlank() && name.trim() != m.name) onRename(name) else name = m.name }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             value = name, onValueChange = { name = it.take(60) }, singleLine = true, enabled = enabled,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { commit() }),
+            keyboardActions = KeyboardActions(onDone = { focus.clearFocus() }), // الطلعة من الحقل تحفظ
             modifier = Modifier.weight(1f).testTag("member-name-$index").onFocusChanged { if (!it.isFocused) commit() },
         )
         TextButton(onClick = onDelete, enabled = enabled, modifier = Modifier.testTag("member-delete-$index")) {

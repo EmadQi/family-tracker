@@ -26,6 +26,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,7 +40,10 @@ import androidx.compose.ui.unit.dp
 import io.github.emadqi.familytracker.data.Analytics
 import io.github.emadqi.familytracker.data.Item
 import io.github.emadqi.familytracker.data.Member
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -152,25 +156,29 @@ private fun TypedText(saved: String, number: Boolean, onSave: (String) -> Unit, 
     var text by remember { mutableStateOf(saved) }
     var dirty by remember { mutableStateOf(false) }
     val save by rememberUpdatedState(onSave)
+    // مؤقت بوقت حقيقي (Main)، مو بساعة الشاشة
+    val timer = rememberCoroutineScope { Dispatchers.Main }
+    var job by remember { mutableStateOf<Job?>(null) }
+    fun flush() { job?.cancel(); if (dirty) { save(text); dirty = false } }
     // لو تغيّرت القيمة المحفوظة من مكان ثاني (استيراد مثلًا) والحقل ما فيه كتابة جديدة
     LaunchedEffect(saved) { if (!dirty) text = saved }
-    LaunchedEffect(text, dirty) {
-        if (!dirty) return@LaunchedEffect
-        delay(800)
-        save(text); dirty = false
-    }
     val latest by rememberUpdatedState(text to dirty)
     DisposableEffect(Unit) { onDispose { if (latest.second) save(latest.first) } }
     OutlinedTextField(
         value = text,
-        onValueChange = { text = if (number) it.filter { c -> c.isDigit() || c == '.' || c == '-' || c == '٫' }.replace('٫', '.') else it; dirty = true },
+        onValueChange = {
+            text = if (number) it.filter { c -> c.isDigit() || c == '.' || c == '-' || c == '٫' }.replace('٫', '.') else it
+            dirty = true
+            job?.cancel()
+            job = timer.launch { delay(800); flush() }
+        },
         singleLine = number,
         minLines = if (number) 1 else 2,
         keyboardOptions = KeyboardOptions(
             keyboardType = if (number) KeyboardType.Decimal else KeyboardType.Text,
             imeAction = if (number) ImeAction.Done else ImeAction.Default,
         ),
-        modifier = modifier.onFocusChanged { if (!it.isFocused && dirty) { save(text); dirty = false } },
+        modifier = modifier.onFocusChanged { if (!it.isFocused) flush() },
     )
 }
 

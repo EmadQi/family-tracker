@@ -169,10 +169,11 @@ class StoreTest {
         val back = reopen().state.value.data
         assertEquals("🧗 تسلق", back.items.first { it.id == "hobbies" }.options.last())
         assertEquals(js("""["📚 قراءة","🧗 تسلق"]"""), back.entries.single().value)
-        // خيار موجود ما يتكرر
-        assertTrue(s.addOption("hobbies", "🧗 تسلق", a, "2026-12-02"))
+        // خيار موجود ما يتكرر (reopen يقفل القاعدة القديمة، فنستخدم الجديدة)
+        val s2 = reopen()
+        assertTrue(s2.addOption("hobbies", "🧗 تسلق", a, "2026-12-02"))
         assertEquals(1, reopen().state.value.data.items.first { it.id == "hobbies" }.options.count { it == "🧗 تسلق" })
-        assertSameAsDisk(s)
+        assertSameAsDisk(s2)
     }
 
     @Test fun renameAndDeleteMemberSurviveReopen() = runBlocking {

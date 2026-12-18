@@ -27,7 +27,11 @@ echo "✓ ما فيه INTERNET ولا ALLOW_BACKUP"
 instrument() { # يشغّل اختبارات ويتأكد إنها نجحت
   local log="$OUT/instrument-$1.txt"; shift
   adb shell am instrument -w -r "$@" $RUNNER | tee "$log" | grep -E "INSTRUMENTATION_STATUS: (test|stack)=|^OK|FAILURES|Tests run" || true
-  grep -q "^OK (" "$log" || fail "فشلت الاختبارات، التفاصيل في $log"
+  if ! grep -q "^OK (" "$log"; then
+    # كل خطأ كامل (أول سطور من مكانه) عشان نعرف السبب من سجل Actions
+    awk '/INSTRUMENTATION_STATUS: stack=/{p=1;n=0} p{print substr($0,1,300); if(++n>25)p=0} /INSTRUMENTATION_STATUS_CODE/{p=0}' "$log" | grep -vE "^\s+at (java|android|androidx\.test|org\.junit|kotlin)" | head -150
+    fail "فشلت الاختبارات، التفاصيل في $log"
+  fi
 }
 
 step "اختبارات الحفظ والاستيراد وشاشة اليوم (StoreTest و ImportScreenTest و EntryScreenTest)"
