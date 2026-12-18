@@ -25,11 +25,15 @@ grep -E "^\s+(pkgFlags|flags)=" "$OUT/package.txt" | grep -q "ALLOW_BACKUP" && f
 echo "✓ ما فيه INTERNET ولا ALLOW_BACKUP"
 
 instrument() { # يشغّل اختبارات ويتأكد إنها نجحت
-  local log="$OUT/instrument-$1.txt"; shift
+  local name=$1 log="$OUT/instrument-$1.txt"; shift
+  adb logcat -c || true
   adb shell am instrument -w -r "$@" $RUNNER | tee "$log" | grep -E "INSTRUMENTATION_STATUS: (test|stack)=|^OK|FAILURES|Tests run" || true
   if ! grep -q "^OK (" "$log"; then
     # كل خطأ كامل (أول سطور من مكانه) عشان نعرف السبب من سجل Actions
-    awk '/INSTRUMENTATION_STATUS: stack=/{p=1;n=0} p{print substr($0,1,300); if(++n>25)p=0} /INSTRUMENTATION_STATUS_CODE/{p=0}' "$log" | grep -vE "^\s+at (java|android|androidx\.test|org\.junit|kotlin)" | head -150
+    awk '/INSTRUMENTATION_STATUS: stack=/{p=1;n=0} p{print substr($0,1,300); if(++n>25)p=0} /INSTRUMENTATION_STATUS_CODE/{p=0}' "$log" | grep -vE "^\s+at (androidx\.test|org\.junit)" | head -150
+    # طيحة التطبيق نفسه: سببها كامل من سجل أندرويد (أسطر النظام كلها، لأن الطيحة ممكن تكون داخل أندرويد)
+    adb logcat -d -b crash > "$OUT/crash-$name.txt" 2>/dev/null || true
+    adb logcat -d | grep -A40 -E "FATAL EXCEPTION|AndroidRuntime" | head -80 || true
     fail "فشلت الاختبارات، التفاصيل في $log"
   fi
 }
