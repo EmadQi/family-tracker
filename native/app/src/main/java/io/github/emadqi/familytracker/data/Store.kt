@@ -2,7 +2,9 @@ package io.github.emadqi.familytracker.data
 
 import android.util.AtomicFile
 import android.util.Log
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -36,8 +38,14 @@ class FamilyStore(private val db: FamilyDb, private val filesDir: File) {
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
     private val lock = Mutex()
+
+    /**
+     * الحفظ من الشاشة يمشي هنا، مو في الشاشة نفسها: لو انتقل المستخدم لشاشة ثانية قبل ما يخلص الحفظ، يكمل.
+     * Main.immediate + Mutex (بالدور): التعديلات تنحفظ بنفس ترتيبها.
+     */
+    val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     /** آخر حفظ فشل، عشان زر «إعادة المحاولة» */
-    private var pending: FamilyData? = null
+    private var pending: (suspend () -> Boolean)? = null
 
     private val dao get() = db.dao()
 
@@ -85,7 +93,6 @@ class FamilyStore(private val db: FamilyDb, private val filesDir: File) {
     /** يكتب الكل ويتأكد إنه وصل. يرجّع true لو انحفظ فعلًا. */
     private fun writeAndVerify(d: FamilyData): Boolean {
         return try {
-            if (failWritesForTests) throw IllegalStateException("فشل مقصود (اختبار)")
             dao.replaceAll(
                 d.members.mapIndexed { i, m -> MemberRow(m.id, m.name, i) },
                 d.sections.mapIndexed { i, s -> SectionRow(s.id, s.name, s.scope, s.summary, s.isDefault, s.memberId, i) },
@@ -111,22 +118,161 @@ class FamilyStore(private val db: FamilyDb, private val filesDir: File) {
 
     private fun canonical(d: FamilyData) = Codec.toJson(d.copy(items = d.items.map { it.copy(goal = it.goal?.takeIf { g -> g != JsonNull }) }), "").toString() + "|" + d.currentMemberId
 
-    private suspend fun commit(d: FamilyData): Boolean {
+    private suspend fun commit(d: FamilyData): Boolean =
+        apply(d, { writeAndVerify(d) }, retry = { lock.withLock { commit(d) } })
+
+    /**
+     * يكتب تعديل ويتأكد إنه وصل. لو نجح: الشاشة تاخذ البيانات الجديدة. لو فشل: الشاشة تبقى على اللي في القاعدة،
+     * والشريط الأحمر يطلع ويبقى لين «إعادة المحاولة» تنجح.
+     */
+    private suspend fun apply(next: FamilyData, writeAndCheck: () -> Boolean, retry: suspend () -> Boolean): Boolean {
         if (_state.value.status == Status.Corrupt) return false // لا نكتب فوق بيانات ما انقرت
-        val ok = withContext(Dispatchers.IO) { writeAndVerify(d) }
+        val ok = withContext(Dispatchers.IO) {
+            try {
+                if (failWritesForTests) throw IllegalStateException("فشل مقصود (اختبار)")
+                writeAndCheck()
+            } catch (e: Exception) {
+                Log.e(TAG, "فشل الحفظ", e)
+                false
+            }
+        }
         if (ok) {
             pending = null
-            _state.value = State(d, Status.Ok)
+            _state.value = State(next, Status.Ok)
         } else {
-            pending = d
-            // البيانات في الشاشة تبقى زي ما هي (اللي في القاعدة)، والشريط الأحمر يطلع لين ينحل
+            pending = retry
             _state.value = _state.value.copy(status = Status.SaveFailed, error = SAVE_FAILED_MSG)
         }
         return ok
     }
 
+    /** تعديل صغير: كتابة في Transaction، وبعدها قراءة الصفوف اللي تغيّرت والتأكد منها. */
+    private suspend fun small(next: (FamilyData) -> FamilyData?, write: (FamilyDao, FamilyData) -> Unit, check: (FamilyDao, FamilyData) -> Boolean): Boolean {
+        val n = next(_state.value.data) ?: return true // ما فيه تغيير
+        return apply(n, { db.runInTransaction { write(dao, n) }; check(dao, n) }, retry = { lock.withLock { small(next, write, check) } })
+    }
+
     /** إعادة محاولة آخر حفظ فشل (زر في الشريط الأحمر). */
-    suspend fun retry(): Boolean = lock.withLock { pending?.let { commit(it) } ?: true }
+    suspend fun retry(): Boolean { val p = lock.withLock { pending } ?: return true; return p() }
+
+    // ---------- تسجيل اليوم ----------
+    /**
+     * يحفظ قيمة عنصر في يوم (للعائلة أو لفرد). القيمة الفاضية (أو null) تمسح السجل، مثل الضغطة الثانية على خيار محدد.
+     * القيمة تنظَّف بنفس قواعد الملف (Codec.cleanValue).
+     */
+    suspend fun setEntry(memberId: String, date: String, itemId: String, value: JsonElement?): Boolean = lock.withLock {
+        val item = _state.value.data.items.firstOrNull { it.id == itemId } ?: return false
+        if (!Codec.validDate(date)) return false
+        val clean = value?.let { Codec.cleanValue(item.type, it, _state.value.data.members.map { m -> m.id }.toSet()) }
+        val key = "$memberId|$date|$itemId"
+        small(
+            next = { d ->
+                val old = d.entries.indexOfFirst { it.key == key }
+                when {
+                    clean == null && old < 0 -> null
+                    clean == null -> d.copy(entries = d.entries.filterIndexed { i, _ -> i != old })
+                    old >= 0 && d.entries[old].value == clean -> null
+                    old >= 0 -> d.copy(entries = d.entries.toMutableList().also { it[old] = Entry(memberId, date, itemId, clean) })
+                    else -> d.copy(entries = d.entries + Entry(memberId, date, itemId, clean))
+                }
+            },
+            write = { dao, _ -> writeEntry(dao, memberId, date, itemId, clean) },
+            check = { dao, _ -> entryMatches(dao, memberId, date, itemId, clean) },
+        )
+    }
+
+    private fun writeEntry(dao: FamilyDao, memberId: String, date: String, itemId: String, value: JsonElement?) {
+        if (value == null) { dao.deleteEntry(memberId, date, itemId); return }
+        val v = enc(value)
+        if (dao.updateEntry(memberId, date, itemId, v) == 0) dao.insertEntries(listOf(EntryRow(memberId, date, itemId, v, dao.nextEntryPos())))
+    }
+
+    private fun entryMatches(dao: FamilyDao, memberId: String, date: String, itemId: String, value: JsonElement?): Boolean {
+        val row = dao.entry(memberId, date, itemId)
+        return if (value == null) row == null else row != null && json.parseToJsonElement(row.valueJson) == value
+    }
+
+    /** خيار جديد في قائمة («＋ إضافة»)، ويتحدد مباشرة لهذا اليوم. */
+    suspend fun addOption(itemId: String, name: String, owner: String, date: String): Boolean = lock.withLock {
+        val opt = name.trim().take(60)
+        if (opt.isEmpty()) return false
+        val item = _state.value.data.items.firstOrNull { it.id == itemId && (it.type == "multi" || it.type == "select") } ?: return false
+        val options = if (opt in item.options) item.options else (item.options + opt).take(50)
+        val key = "$owner|$date|$itemId"
+        val current = _state.value.data.entries.firstOrNull { it.key == key }?.value
+        val value: JsonElement = if (item.type == "multi") {
+            val list = ((current as? JsonArray)?.map { (it as JsonPrimitive).content } ?: emptyList())
+            JsonArray((list + opt).distinct().map(::JsonPrimitive))
+        } else JsonPrimitive(opt)
+        small(
+            next = { d ->
+                val items = d.items.map { if (it.id == itemId) it.copy(options = options) else it }
+                val idx = d.entries.indexOfFirst { it.key == key }
+                val e = Entry(owner, date, itemId, value)
+                d.copy(items = items, entries = if (idx >= 0) d.entries.toMutableList().also { it[idx] = e } else d.entries + e)
+            },
+            write = { dao, _ -> dao.setOptions(itemId, enc(JsonArray(options.map(::JsonPrimitive)))); writeEntry(dao, owner, date, itemId, value) },
+            check = { dao, _ ->
+                dao.item(itemId)?.optionsJson?.let { json.parseToJsonElement(it) } == JsonArray(options.map(::JsonPrimitive)) &&
+                    entryMatches(dao, owner, date, itemId, value)
+            },
+        )
+    }
+
+    // ---------- الأفراد ----------
+    suspend fun addMember(name: String): Boolean = lock.withLock {
+        val n = name.trim().take(60)
+        if (n.isEmpty()) return false
+        val id = newId()
+        small(
+            next = { d -> d.copy(members = d.members + Member(id, n), currentMemberId = d.currentMemberId ?: id) },
+            write = { dao, d -> dao.insertMembers(listOf(MemberRow(id, n, dao.nextMemberPos()))); dao.putMeta(MetaRow("currentMemberId", d.currentMemberId)) },
+            check = { dao, d -> dao.member(id)?.name == n && dao.meta("currentMemberId")?.value == d.currentMemberId },
+        )
+    }
+
+    suspend fun renameMember(id: String, name: String): Boolean = lock.withLock {
+        val n = name.trim().take(60)
+        if (n.isEmpty()) return false
+        small(
+            next = { d -> if (d.members.none { it.id == id && it.name != n }) null else d.copy(members = d.members.map { if (it.id == id) it.copy(name = n) else it }) },
+            write = { dao, _ -> dao.renameMember(id, n) },
+            check = { dao, _ -> dao.member(id)?.name == n },
+        )
+    }
+
+    /** يحذف الفرد وكل سجلاته (بعد تأكيد في الواجهة). أقسامه وعناصره الخاصة ترجع لكل الأفراد، مثل النسخة القديمة. */
+    suspend fun deleteMember(id: String): Boolean = lock.withLock {
+        small(
+            next = { d ->
+                if (d.members.none { it.id == id }) return@small null
+                val members = d.members.filter { it.id != id }
+                d.copy(
+                    members = members,
+                    entries = d.entries.filter { it.memberId != id },
+                    sections = d.sections.map { if (it.memberId == id) it.copy(memberId = null) else it },
+                    items = d.items.map { if (it.memberId == id) it.copy(memberId = null) else it },
+                    currentMemberId = if (d.currentMemberId == id) members.firstOrNull()?.id else d.currentMemberId,
+                )
+            },
+            write = { dao, d ->
+                dao.deleteEntriesOf(id); dao.deleteMember(id); dao.releaseSections(id); dao.releaseItems(id)
+                dao.putMeta(MetaRow("currentMemberId", d.currentMemberId))
+            },
+            check = { dao, d -> dao.member(id) == null && dao.countEntriesOf(id) == 0 && dao.meta("currentMemberId")?.value == d.currentMemberId },
+        )
+    }
+
+    /** الفرد المختار في شاشة «اليوم». */
+    suspend fun setCurrentMember(id: String): Boolean = lock.withLock {
+        small(
+            next = { d -> if (d.currentMemberId == id || d.members.none { it.id == id }) null else d.copy(currentMemberId = id) },
+            write = { dao, _ -> dao.putMeta(MetaRow("currentMemberId", id)) },
+            check = { dao, _ -> dao.meta("currentMemberId")?.value == id },
+        )
+    }
+
+    private fun enc(e: JsonElement) = json.encodeToString(JsonElement.serializer(), e)
 
     // ---------- الاستيراد ----------
     sealed interface Result {
@@ -165,6 +311,12 @@ class FamilyStore(private val db: FamilyDb, private val filesDir: File) {
 
     companion object {
         private const val TAG = "FamilyStore"
+
+        /** معرّف جديد بنفس شكل النسخة القديمة (حروف وأرقام، يقبله ملف التصدير). */
+        fun newId(): String {
+            val r = java.util.UUID.randomUUID().toString().replace("-", "").take(7)
+            return r + java.lang.Long.toString(System.currentTimeMillis(), 36).takeLast(4)
+        }
         private val json = Json
         const val SAVE_FAILED_MSG = "تعذّر حفظ آخر تعديل. بياناتك السابقة سليمة."
         const val CORRUPT_MSG = "تعذّر قراءة بياناتك. حفظنا نسخة منها على جنب، ولن يُكتب فوقها شيء."

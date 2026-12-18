@@ -30,10 +30,10 @@ instrument() { # يشغّل اختبارات ويتأكد إنها نجحت
   grep -q "^OK (" "$log" || fail "فشلت الاختبارات، التفاصيل في $log"
 }
 
-step "اختبارات الحفظ والاستيراد (StoreTest و ImportScreenTest)"
+step "اختبارات الحفظ والاستيراد وشاشة اليوم (StoreTest و ImportScreenTest و EntryScreenTest)"
 instrument all -e notClass $PKG.KillTest
 
-step "قتل التطبيق: نحفظ، نوقفه إجباريًا، ونفتح من جديد"
+step "قتل التطبيق: نحفظ (استيراد وتعديلات صغيرة)، نوقفه إجباريًا، ونفتح من جديد"
 instrument kill-before -e class $PKG.KillTest#before
 adb shell am start -n $PKG/.MainActivity >/dev/null
 sleep 4
@@ -53,6 +53,12 @@ for mode in no yes; do
   name=$([ $mode = no ] && echo light || echo dark)
   adb exec-out screencap -p > "$OUT/$name.png"
   echo "✓ $name.png"
+  # تبويب المشاركة والإعدادات (الشريط تحت: نضغط بالنسبة لعرض الشاشة)
+  read -r W H < <(adb shell wm size | sed -n 's/.*: \([0-9]*\)x\([0-9]*\).*/\1 \2/p' | tail -1)
+  adb shell input tap $((W / 2)) $((H - H / 16)); sleep 2
+  adb exec-out screencap -p > "$OUT/$name-share.png"
+  adb shell input tap $((W / 6)) $((H - H / 16)); sleep 2
+  adb exec-out screencap -p > "$OUT/$name-settings.png"
 done
 adb shell cmd uimode night no
 

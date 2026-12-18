@@ -3,6 +3,7 @@ package io.github.emadqi.familytracker.ui
 import android.content.Context
 import android.net.Uri
 import android.provider.OpenableColumns
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +24,8 @@ import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -36,6 +39,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -57,6 +61,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
+import java.time.Instant
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -72,6 +77,8 @@ private sealed interface ImportStep {
     data object Saving : ImportStep
 }
 
+private enum class Tab(val label: String, val icon: String) { Entry("اليوم", "📝"), Share("المشاركة", "📤"), Settings("الإعدادات", "⚙️") }
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FamilyApp(store: FamilyStore) {
@@ -81,10 +88,17 @@ fun FamilyApp(store: FamilyStore) {
         val context = LocalContext.current
         val snack = remember { SnackbarHostState() }
         var step by remember { mutableStateOf<ImportStep?>(null) }
+        var tab by rememberSaveable { mutableStateOf(Tab.Entry) }
+        var date by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
+        val enabled = state.status == FamilyStore.Status.Ok || state.status == FamilyStore.Status.SaveFailed
 
         LaunchedEffect(Unit) { store.load() }
 
         fun say(msg: String) { scope.launch { snack.showSnackbar(msg) } }
+        /** الحفظ يمشي في store.scope: يكمل حتى لو تغيّرت الشاشة. لو فشل يطلع الشريط الأحمر. */
+        fun save(block: suspend () -> Boolean) { store.scope.launch { block() } }
+
+        BackHandler(enabled = tab != Tab.Entry) { tab = Tab.Entry }
 
         val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri == null) return@rememberLauncherForActivityResult
@@ -102,6 +116,17 @@ fun FamilyApp(store: FamilyStore) {
 
         Scaffold(
             topBar = { CenterAlignedTopAppBar(title = { Text("سجل العائلة", fontWeight = FontWeight.Bold) }) },
+            bottomBar = {
+                NavigationBar {
+                    Tab.entries.forEach { t ->
+                        NavigationBarItem(
+                            selected = tab == t, onClick = { tab = t },
+                            icon = { Text(t.icon, style = MaterialTheme.typography.titleLarge) }, label = { Text(t.label) },
+                            modifier = Modifier.testTag("tab-${t.name.lowercase()}"),
+                        )
+                    }
+                }
+            },
             snackbarHost = { SnackbarHost(snack) },
             containerColor = MaterialTheme.colorScheme.background,
         ) { pad ->
@@ -110,23 +135,42 @@ fun FamilyApp(store: FamilyStore) {
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 SaveBar(state) { scope.launch { if (store.retry()) say("تم الحفظ ✓") } }
-                DataCard(state)
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("📥 استيراد ملف", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                        Text("اختر ملف بيانات من سجل العائلة (مع كلمة سر أو بدونها). قبل الحفظ نعرض لك ما في الملف.", style = MaterialTheme.typography.bodyMedium)
-                        Button(
-                            onClick = { picker.launch(arrayOf("*/*")) },
-                            enabled = state.status != FamilyStore.Status.Loading && state.status != FamilyStore.Status.Corrupt && step == null,
-                            modifier = Modifier.testTag("import"),
-                        ) { Text("اختيار ملف") }
-                    }
+                if (state.status == FamilyStore.Status.Loading) { Text("جارٍ التحميل…"); return@Column }
+                val d = state.data
+                when (tab) {
+                    Tab.Entry -> EntryScreen(
+                        d, date, onDate = { date = it }, enabled = enabled,
+                        act = EntryActions(
+                            setEntry = { owner, itemId, v -> save { store.setEntry(owner, date, itemId, v) } },
+                            addOption = { owner, itemId, name -> save { store.addOption(itemId, name, owner, date) } },
+                            pickMember = { id -> save { store.setCurrentMember(id) } },
+                            addMember = { name -> save { store.addMember(name) } },
+                            gotoSettings = { tab = Tab.Settings },
+                        ),
+                    )
+                    Tab.Share -> ShareScreen(
+                        d, enabled = enabled && step == null,
+                        onImport = { picker.launch(arrayOf("*/*")) },
+                        onExport = { ids, toDownloads ->
+                            scope.launch {
+                                val name = "family-tracker-${LocalDate.now()}.json"
+                                val text = Codec.toJson(d, Instant.now().toString(), ids).toString()
+                                if (toDownloads) {
+                                    val ok = withContext(Dispatchers.IO) { Export.saveToDownloads(context, name, text) }
+                                    say(if (ok) "تم الحفظ في التنزيلات ✓ ($name)" else "تعذّر الحفظ في التنزيلات. جرّب «مشاركة».")
+                                } else if (!Export.share(context, name, text)) {
+                                    say("تعذّرت المشاركة")
+                                }
+                            }
+                        },
+                    )
+                    Tab.Settings -> SettingsScreen(
+                        d, enabled = enabled, version = BuildConfigInfo.versionName(context),
+                        onAdd = { name -> save { store.addMember(name).also { if (it) scope.launch { snack.showSnackbar("تمت إضافة ${name.trim()} ✓") } } } },
+                        onRename = { id, name -> save { store.renameMember(id, name) } },
+                        onDelete = { id -> save { store.deleteMember(id) } },
+                    )
                 }
-                Text(
-                    "النسخة ${BuildConfigInfo.versionName(context)}",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                )
             }
         }
 
@@ -185,14 +229,11 @@ private fun SaveBar(state: FamilyStore.State, onRetry: () -> Unit) {
 }
 
 @Composable
-private fun DataCard(state: FamilyStore.State) {
+fun DataCard(d: FamilyData) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), modifier = Modifier.fillMaxWidth().testTag("data")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("🗂️ بياناتك", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-            if (state.status == FamilyStore.Status.Loading) { Text("جارٍ التحميل…"); return@Column }
-            val d = state.data
             Stats(d, Modifier.testTag("stats"))
-            if (d.isEmpty) Text("لا توجد بيانات بعد. التسجيل اليومي في المرحلة القادمة.", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

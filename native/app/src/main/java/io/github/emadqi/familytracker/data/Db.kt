@@ -59,6 +59,27 @@ interface FamilyDao {
     @Insert fun insertEntries(r: List<EntryRow>)
     @Insert(onConflict = androidx.room.OnConflictStrategy.REPLACE) fun putMeta(r: MetaRow)
 
+    // ---------- تعديلات صغيرة (تسجيل اليوم والأفراد) ----------
+    @Query("SELECT * FROM entries WHERE memberId = :memberId AND date = :date AND itemId = :itemId")
+    fun entry(memberId: String, date: String, itemId: String): EntryRow?
+    @Query("SELECT COALESCE(MAX(pos), -1) + 1 FROM entries") fun nextEntryPos(): Int
+    @Query("UPDATE entries SET valueJson = :valueJson WHERE memberId = :memberId AND date = :date AND itemId = :itemId")
+    fun updateEntry(memberId: String, date: String, itemId: String, valueJson: String): Int
+    @Query("DELETE FROM entries WHERE memberId = :memberId AND date = :date AND itemId = :itemId")
+    fun deleteEntry(memberId: String, date: String, itemId: String): Int
+    @Query("SELECT COUNT(*) FROM entries WHERE memberId = :memberId") fun countEntriesOf(memberId: String): Int
+    @Query("DELETE FROM entries WHERE memberId = :memberId") fun deleteEntriesOf(memberId: String)
+
+    @Query("SELECT * FROM members WHERE id = :id") fun member(id: String): MemberRow?
+    @Query("SELECT COALESCE(MAX(pos), -1) + 1 FROM members") fun nextMemberPos(): Int
+    @Query("UPDATE members SET name = :name WHERE id = :id") fun renameMember(id: String, name: String): Int
+    @Query("DELETE FROM members WHERE id = :id") fun deleteMember(id: String): Int
+    @Query("UPDATE sections SET memberId = NULL WHERE memberId = :memberId") fun releaseSections(memberId: String)
+    @Query("UPDATE items SET memberId = NULL WHERE memberId = :memberId") fun releaseItems(memberId: String)
+
+    @Query("SELECT * FROM items WHERE id = :id") fun item(id: String): ItemRow?
+    @Query("UPDATE items SET optionsJson = :optionsJson WHERE id = :id") fun setOptions(id: String, optionsJson: String): Int
+
     @Query("DELETE FROM members") fun clearMembers()
     @Query("DELETE FROM sections") fun clearSections()
     @Query("DELETE FROM items") fun clearItems()

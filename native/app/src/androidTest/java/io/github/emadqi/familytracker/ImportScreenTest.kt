@@ -5,6 +5,7 @@ import android.app.Instrumentation
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -41,7 +42,12 @@ class ImportScreenTest {
             .respondWith(Instrumentation.ActivityResult(Activity.RESULT_OK, Intent().setData(Uri.fromFile(f))))
     }
 
-    private fun open() { scenario = ActivityScenario.launch(MainActivity::class.java); ui.waitUntilAtLeastOneExists(hasText("الأفراد: 0"), 15_000) }
+    private fun open() {
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        ui.waitUntilAtLeastOneExists(hasTestTag("tab-share"), 15_000)
+        ui.onNodeWithTag("tab-share").performClick()
+        ui.waitUntilAtLeastOneExists(hasText("الأفراد: 0"), 15_000)
+    }
 
     @Test fun importDemoFamilyReplace() {
         open()

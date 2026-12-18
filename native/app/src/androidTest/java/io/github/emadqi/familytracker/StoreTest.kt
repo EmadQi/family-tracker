@@ -5,11 +5,13 @@ import io.github.emadqi.familytracker.TestFiles.app
 import io.github.emadqi.familytracker.TestFiles.canonical
 import io.github.emadqi.familytracker.TestFiles.reopen
 import io.github.emadqi.familytracker.data.Codec
+import io.github.emadqi.familytracker.data.FAMILY
 import io.github.emadqi.familytracker.data.FamilyDb
 import io.github.emadqi.familytracker.data.FamilyStore
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -94,5 +96,128 @@ class StoreTest {
         assertTrue(s.retry())
         assertEquals(FamilyStore.Status.Ok, s.state.value.status)
         assertEquals(2, reopen().state.value.data.members.size)
+    }
+
+    // ---------- المرحلة 1: كل تعديل صغير ينحفظ ويتأكد ----------
+    private val day = "2026-12-01"
+    private fun js(t: String) = kotlinx.serialization.json.Json.parseToJsonElement(t)
+
+    /** اللي في الشاشة = اللي في القاعدة بعد فتحة جديدة. */
+    private fun assertSameAsDisk(s: FamilyStore) = assertEquals(canonical(s.state.value.data), canonical(reopen().state.value.data))
+
+    @Test fun everyFieldTypeSurvivesReopen() = runBlocking {
+        val s = reopen()
+        assertTrue(s.addMember("ليان"))
+        assertTrue(s.addMember("يوسف"))
+        val (a, b) = s.state.value.data.members.map { it.id }
+        assertEquals("أول فرد يصير المختار", a, s.state.value.data.currentMemberId)
+        assertTrue(s.setEntry(a, day, "hobbies", js("""["📚 قراءة","🎨 رسم"]""")))
+        assertTrue(s.setEntry(a, day, "dayType", js("\"🎒 دراسة\"")))
+        assertTrue(s.setEntry(a, day, "bodyTemp", js("\"37.5\""))) // من حقل الكتابة يجي نص
+        assertTrue(s.setEntry(a, day, "absent", js("true")))
+        assertTrue(s.setEntry(a, day, "sleep", js("""{"from":"22:30","to":"06:15"}""")))
+        assertTrue(s.setEntry(FAMILY, day, "familyEvent", js("""["🍽️ مطعم"]""")))
+        assertTrue(s.setEntry(FAMILY, day, "eventAbsent", js("""["$b"]""")))
+        assertTrue(s.setEntry(FAMILY, day, "eventNote", js("\"  عشاء عند الجدة  \"")))
+        assertTrue(s.setEntry(FAMILY, day, "airTemp", js("41")))
+        assertSameAsDisk(s)
+        val back = reopen().state.value.data
+        fun v(m: String, i: String) = back.entries.first { it.memberId == m && it.date == day && it.itemId == i }.value
+        assertEquals(js("""["📚 قراءة","🎨 رسم"]"""), v(a, "hobbies"))
+        assertEquals(js("37.5"), v(a, "bodyTemp")) // ينحفظ رقم، مثل النسخة القديمة
+        assertEquals(js("true"), v(a, "absent"))
+        assertEquals(js("""{"from":"22:30","to":"06:15"}"""), v(a, "sleep"))
+        assertEquals(js("\"عشاء عند الجدة\""), v(FAMILY, "eventNote"))
+        assertEquals(js("""["$b"]"""), v(FAMILY, "eventAbsent"))
+        assertEquals(9, back.entries.size)
+    }
+
+    @Test fun changeAndClearSurviveReopen() = runBlocking {
+        val s = reopen()
+        s.addMember("ليان")
+        val a = s.state.value.data.members.first().id
+        s.setEntry(a, day, "dayType", js("\"🎒 دراسة\""))
+        assertTrue(s.setEntry(a, day, "dayType", js("\"🏖️ إجازة\"")))
+        assertEquals(js("\"🏖️ إجازة\""), reopen().state.value.data.entries.single().value)
+        // الضغطة الثانية (null) والقيمة الفاضية يمسحون السجل
+        val s2 = reopen()
+        assertTrue(s2.setEntry(a, day, "dayType", null))
+        s2.setEntry(a, day, "hobbies", js("[]"))
+        s2.setEntry(a, day, "bodyTemp", js("\"\""))
+        s2.setEntry(a, day, "absent", js("false"))
+        assertTrue(reopen().state.value.data.entries.isEmpty())
+        assertSameAsDisk(s2)
+    }
+
+    @Test fun badValuesAreRefused() = runBlocking {
+        val s = reopen()
+        s.addMember("ليان")
+        val a = s.state.value.data.members.first().id
+        assertFalse(s.setEntry(a, "2026-02-30", "dayType", js("\"🎒 دراسة\"")))
+        assertFalse(s.setEntry(a, day, "notAnItem", js("\"x\"")))
+        s.setEntry(a, day, "sleep", js("""{"from":"25:00","to":"06:00"}"""))
+        s.setEntry(a, day, "bodyTemp", js("\"abc\""))
+        assertTrue(reopen().state.value.data.entries.isEmpty())
+    }
+
+    @Test fun addOptionSurvivesReopen() = runBlocking {
+        val s = reopen()
+        s.addMember("ليان")
+        val a = s.state.value.data.members.first().id
+        s.setEntry(a, day, "hobbies", js("""["📚 قراءة"]"""))
+        assertTrue(s.addOption("hobbies", "  🧗 تسلق ", a, day))
+        val back = reopen().state.value.data
+        assertEquals("🧗 تسلق", back.items.first { it.id == "hobbies" }.options.last())
+        assertEquals(js("""["📚 قراءة","🧗 تسلق"]"""), back.entries.single().value)
+        // خيار موجود ما يتكرر
+        assertTrue(s.addOption("hobbies", "🧗 تسلق", a, "2026-12-02"))
+        assertEquals(1, reopen().state.value.data.items.first { it.id == "hobbies" }.options.count { it == "🧗 تسلق" })
+        assertSameAsDisk(s)
+    }
+
+    @Test fun renameAndDeleteMemberSurviveReopen() = runBlocking {
+        val s = reopen()
+        s.importReplace(TestFiles.data("demo.json.gz"))
+        val first = s.state.value.data.members.first()
+        val second = s.state.value.data.members[1]
+        val before = s.state.value.data.entries.count { it.memberId != first.id }
+        assertTrue(s.renameMember(second.id, "اسم جديد"))
+        assertTrue(s.deleteMember(first.id))
+        val back = reopen().state.value.data
+        assertEquals(4, back.members.size)
+        assertEquals("اسم جديد", back.members.first { it.id == second.id }.name)
+        assertTrue("سجلات المحذوف تنحذف", back.entries.none { it.memberId == first.id })
+        assertEquals("سجلات الباقين ما تتأثر", before, back.entries.size)
+        assertEquals("المختار ينتقل لفرد موجود", second.id, back.currentMemberId)
+        assertSameAsDisk(s)
+    }
+
+    @Test fun smallSaveFailureShowsBarUntilRetry() = runBlocking {
+        val s = reopen()
+        s.addMember("ليان")
+        val a = s.state.value.data.members.first().id
+        s.failWritesForTests = true
+        assertFalse(s.setEntry(a, day, "dayType", js("\"🎒 دراسة\"")))
+        assertEquals(FamilyStore.Status.SaveFailed, s.state.value.status)
+        assertTrue("الشاشة ما تعرض شي ما انحفظ", s.state.value.data.entries.isEmpty())
+        s.failWritesForTests = false
+        assertTrue(s.retry())
+        assertEquals(FamilyStore.Status.Ok, s.state.value.status)
+        assertEquals(1, reopen().state.value.data.entries.size)
+    }
+
+    @Test fun corruptDatabaseRefusesSmallSaves() = runBlocking {
+        Family.resetForTests()
+        val db = app.getDatabasePath(FamilyDb.MINE)
+        db.parentFile!!.mkdirs()
+        val garbage = ByteArray(8192) { (it * 31 % 251).toByte() }
+        db.writeBytes(garbage)
+        val s = Family.store(app).also { it.load() }
+        assertEquals(FamilyStore.Status.Corrupt, s.state.value.status)
+        assertFalse(s.addMember("ليان"))
+        assertFalse(s.setEntry(FAMILY, day, "airTemp", js("40")))
+        assertEquals(FamilyStore.Status.Corrupt, s.state.value.status)
+        Family.resetForTests()
+        assertArrayEquals("الملف التالف تغيّر!", garbage, db.readBytes())
     }
 }

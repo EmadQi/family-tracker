@@ -1,0 +1,248 @@
+package io.github.emadqi.familytracker
+
+import android.app.Activity
+import android.app.Instrumentation
+import android.content.Intent
+import android.provider.MediaStore
+import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsNodeInteraction
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
+import androidx.test.core.app.ActivityScenario
+import androidx.test.espresso.intent.Intents
+import androidx.test.espresso.intent.Intents.intended
+import androidx.test.espresso.intent.Intents.intending
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.emadqi.familytracker.data.Codec
+import io.github.emadqi.familytracker.data.FAMILY
+import kotlinx.serialization.json.Json
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.time.LocalDate
+
+/**
+ * الاستخدام اليومي من الواجهة: أول فرد، تسجيل اليوم بكل أنواع الحقول، التنقل بين الأيام، الأفراد، والتصدير.
+ * بعد كل خطوة نفتح القاعدة من جديد ونتأكد إن التعديل وصل فعلًا.
+ */
+@OptIn(ExperimentalTestApi::class)
+@RunWith(AndroidJUnit4::class)
+class EntryScreenTest {
+    @get:Rule val ui = createEmptyComposeRule()
+    private var scenario: ActivityScenario<MainActivity>? = null
+    private val today = LocalDate.now().toString()
+
+    @Before fun setUp() { TestFiles.wipe(); Intents.init() }
+    @After fun tearDown() { scenario?.close(); Intents.release() }
+
+    private fun open() { scenario = ActivityScenario.launch(MainActivity::class.java); ui.waitUntilAtLeastOneExists(hasText("سجل العائلة"), 15_000) }
+    private fun tag(t: String): SemanticsNodeInteraction = ui.onNodeWithTag(t, useUnmergedTree = false).performScrollTo()
+    private fun text(t: String): SemanticsNodeInteraction = ui.onNodeWithText(t).performScrollTo()
+
+    /** نقرأ القاعدة من القرص بعد ما يخلص الحفظ (الحفظ يمشي في الخلفية). */
+    private fun disk(check: (io.github.emadqi.familytracker.data.FamilyData) -> Boolean): io.github.emadqi.familytracker.data.FamilyData {
+        var last: io.github.emadqi.familytracker.data.FamilyData? = null
+        val until = System.currentTimeMillis() + 10_000
+        while (System.currentTimeMillis() < until) {
+            ui.waitForIdle()
+            // readAll يقرأ من القاعدة نفسها (مو من اللي في الشاشة)
+            last = Family.store(TestFiles.app).readAll()
+            if (last != null && check(last)) return last
+            Thread.sleep(200)
+        }
+        throw AssertionError("ما وصل للقاعدة: $last")
+    }
+    private fun value(d: io.github.emadqi.familytracker.data.FamilyData, owner: String, item: String, date: String = today) =
+        d.entries.firstOrNull { it.memberId == owner && it.date == date && it.itemId == item }?.value
+
+    private fun addFirst(name: String) {
+        ui.waitUntilAtLeastOneExists(hasText("ابدأ بإضافة نفسك"), 15_000)
+        ui.onNodeWithTag("first-name").performTextInput(name)
+        ui.onNodeWithTag("first-add").performClick()
+        ui.waitUntilAtLeastOneExists(hasText("يوم العائلة"), 15_000)
+    }
+
+    @Test fun dailyEntryEveryFieldType() {
+        open()
+        addFirst("ليان")
+        val me = disk { it.members.size == 1 }.members.single().id
+
+        // اختيار متعدد، والضغطة الثانية تلغي
+        text("📚 قراءة").performClick(); text("🎨 رسم").performClick()
+        disk { value(it, me, "hobbies").toString() == """["📚 قراءة","🎨 رسم"]""" }
+        text("🎨 رسم").performClick()
+        disk { value(it, me, "hobbies").toString() == """["📚 قراءة"]""" }
+
+        // اختيار واحد، والضغطة الثانية تمسح
+        text("🎒 دراسة").performClick()
+        disk { value(it, me, "dayType").toString() == "\"🎒 دراسة\"" }
+        text("🏖️ إجازة").performClick()
+        disk { value(it, me, "dayType").toString() == "\"🏖️ إجازة\"" }
+        text("🏖️ إجازة").assertIsSelected().performClick()
+        disk { value(it, me, "dayType") == null }
+
+        // نعم / لا
+        tag("field-absent-switch").assertIsOff().performClick()
+        disk { value(it, me, "absent").toString() == "true" }
+        tag("field-absent-switch").assertIsOn()
+
+        // رقم: ينحفظ بعد الكتابة بدون زر
+        tag("field-bodyTemp-input").performTextInput("38.5")
+        disk { value(it, me, "bodyTemp").toString() == "38.5" }
+
+        // النوم: يبدأ 10 م إلى 6 ص
+        tag("field-sleep-start").performClick()
+        disk { value(it, me, "sleep").toString() == """{"from":"22:00","to":"06:00"}""" }
+        tag("field-sleep-total").assertExists()
+        ui.onNodeWithText("مدة النوم: 8 ساعات").assertExists()
+
+        // يوم مرض: الأعراض علامة مرض
+        text("🤧 رشح").performClick()
+        ui.waitUntilAtLeastOneExists(hasTestTag("sick-note"), 10_000)
+
+        // يوم العائلة: فعالية، غياب، ملاحظة، حرارة الجو
+        text("🍽️ مطعم").performClick()
+        disk { value(it, FAMILY, "familyEvent").toString() == """["🍽️ مطعم"]""" }
+        tag("field-eventNote-input").performTextInput("عشاء عند الجدة")
+        tag("field-airTemp-input").performClick() // الطلعة من حقل الملاحظة تحفظه
+        disk { value(it, FAMILY, "eventNote").toString() == "\"عشاء عند الجدة\"" }
+        tag("field-airTemp-input").performTextInput("41")
+        disk { value(it, FAMILY, "airTemp").toString() == "41" }
+
+        // خيار جديد: ينضاف للقائمة ويتحدد
+        tag("field-hobbies-add").performClick()
+        ui.onNodeWithTag("name-input").performTextInput("🧗 تسلق")
+        ui.onNodeWithTag("name-ok").performClick()
+        val d = disk { value(it, me, "hobbies").toString() == """["📚 قراءة","🧗 تسلق"]""" }
+        assertTrue(d.items.first { it.id == "hobbies" }.options.contains("🧗 تسلق"))
+        text("🧗 تسلق").assertIsSelected()
+
+        // آخر السجلات فيها اليوم
+        ui.onNodeWithTag("recent").performScrollTo()
+        ui.onNodeWithText("• هوايات اليوم: 📚 قراءة، 🧗 تسلق").assertExists()
+    }
+
+    @Test fun dayNavigationKeepsEachDay() {
+        open()
+        addFirst("ليان")
+        val me = disk { it.members.size == 1 }.members.single().id
+        val yesterday = LocalDate.now().minusDays(1).toString()
+        tag("day-next").assertIsNotEnabled()
+        tag("day-prev").performClick()
+        ui.waitUntilAtLeastOneExists(hasTestTag("day-today"), 5_000)
+        tag("day-next").assertIsEnabled()
+        text("⚽ كرة قدم").performClick()
+        disk { value(it, me, "hobbies", yesterday).toString() == """["⚽ كرة قدم"]""" }
+        tag("day-today").performClick()
+        text("⚽ كرة قدم").assertIsNotSelected()
+        assertEquals("اليوم ما تغيّر", null, value(disk { true }, me, "hobbies"))
+        // من آخر السجلات نرجع لأمس
+        ui.onNodeWithTag("recent").performScrollTo()
+        ui.onNodeWithText("• هوايات اليوم: ⚽ كرة قدم").assertExists()
+    }
+
+    @Test fun membersAddRenameDeleteAndPick() {
+        open()
+        addFirst("ليان")
+        ui.onNodeWithText("+ فرد").performScrollTo().performClick()
+        ui.onNodeWithTag("member-new").performTextInput("يوسف")
+        ui.onNodeWithTag("member-add").performClick()
+        disk { d -> d.members.map { it.name } == listOf("ليان", "يوسف") }
+
+        ui.onNodeWithTag("member-name-1").performTextClearance()
+        ui.onNodeWithTag("member-name-1").performTextInput("يوسف الصغير")
+        ui.onNodeWithTag("member-name-1").performImeAction()
+        val d = disk { d -> d.members.map { it.name } == listOf("ليان", "يوسف الصغير") }
+        val yousef = d.members[1].id
+
+        // نختار يوسف من شاشة اليوم ونسجّل له
+        ui.onNodeWithTag("tab-entry").performClick()
+        ui.onNode(hasText("يوسف الصغير") and hasAnyAncestor(hasTestTag("members-strip"))).performScrollTo().performClick()
+        disk { it.currentMemberId == yousef }
+        text("🏃 مشي وجري").performClick()
+        disk { value(it, yousef, "hobbies") != null }
+
+        // الحذف بعد التأكيد يمسح سجلاته
+        ui.onNodeWithTag("tab-settings").performClick()
+        ui.onNodeWithTag("member-delete-1").performClick()
+        ui.onNodeWithText("حذف \"يوسف الصغير\" وكل سجلاته؟").assertExists()
+        ui.onNodeWithTag("delete-ok").performClick()
+        val after = disk { d2 -> d2.members.size == 1 }
+        assertTrue(after.entries.none { it.memberId == yousef })
+        assertEquals(after.members.single().id, after.currentMemberId)
+    }
+
+    @Test fun exportToDownloadsMatchesData() {
+        if (android.os.Build.VERSION.SDK_INT < 29) return
+        open()
+        addFirst("ليان")
+        text("📚 قراءة").performClick()
+        val d = disk { it.entries.size == 1 }
+        ui.onNodeWithTag("tab-share").performClick()
+        val name = "family-tracker-$today.json"
+        deleteDownload(name)
+        ui.onNodeWithTag("export-downloads").performClick()
+        ui.waitUntilAtLeastOneExists(hasText("تم الحفظ في التنزيلات ✓ ($name)"), 15_000)
+        val text = readDownload(name)
+        assertNotNull("الملف ما انحفظ في التنزيلات", text)
+        // الملف ينفتح في التطبيق بنفس البيانات
+        val parsed = Codec.parseFile(text!!) as Codec.Parsed.Data
+        assertEquals(TestFiles.canonical(d.copy(currentMemberId = null)), TestFiles.canonical(parsed.data.copy(currentMemberId = null)))
+        assertEquals("family-tracker", Json.parseToJsonElement(text).let { (it as kotlinx.serialization.json.JsonObject)["app"].toString().trim('"') })
+        deleteDownload(name)
+    }
+
+    @Test fun shareOpensAndroidShareSheet() {
+        open()
+        addFirst("ليان")
+        intending(hasAction(Intent.ACTION_CHOOSER)).respondWith(Instrumentation.ActivityResult(Activity.RESULT_OK, null))
+        ui.onNodeWithTag("tab-share").performClick()
+        ui.onNodeWithTag("export-share").performClick()
+        ui.waitForIdle()
+        intended(hasAction(Intent.ACTION_CHOOSER))
+    }
+
+    @Test fun backReturnsToToday() {
+        open()
+        addFirst("ليان")
+        ui.onNodeWithTag("tab-settings").performClick()
+        ui.waitUntilAtLeastOneExists(hasTestTag("member-new"), 5_000)
+        androidx.test.espresso.Espresso.pressBack()
+        ui.waitUntilAtLeastOneExists(hasText("يوم العائلة"), 5_000)
+    }
+
+    private fun readDownload(name: String): String? {
+        val r = TestFiles.app.contentResolver
+        r.query(MediaStore.Downloads.EXTERNAL_CONTENT_URI, arrayOf(MediaStore.MediaColumns._ID), "${MediaStore.MediaColumns.DISPLAY_NAME} = ?", arrayOf(name), null)?.use { c ->
+            if (!c.moveToFirst()) return null
+            val uri = android.content.ContentUris.withAppendedId(MediaStore.Downloads.EXTERNAL_CONTENT_URI, c.getLong(0))
+            return r.openInputStream(uri)?.use { String(it.readBytes(), Charsets.UTF_8) }
+        }
+        return null
+    }
+
+    private fun deleteDownload(name: String) {
+        TestFiles.app.contentResolver.delete(MediaStore.Downloads.EXTERNAL_CONTENT_URI, "${MediaStore.MediaColumns.DISPLAY_NAME} = ?", arrayOf(name))
+    }
+}
