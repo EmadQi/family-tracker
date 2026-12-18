@@ -32,6 +32,8 @@ object TestFiles {
         File(app.filesDir, "undo.json").delete()
         File(app.filesDir, "undo-demo.json").delete()
         app.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().clear().commit()
+        app.getSharedPreferences("reminders", Context.MODE_PRIVATE).edit().clear().commit()
+        androidx.core.app.NotificationManagerCompat.from(app).cancelAll()
         File(app.filesDir, "broken").deleteRecursively()
     }
 

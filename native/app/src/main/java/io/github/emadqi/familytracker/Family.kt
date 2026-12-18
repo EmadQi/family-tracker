@@ -9,6 +9,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.distinctUntilChanged
 import java.io.File
 
 /**
@@ -27,6 +31,9 @@ object Family {
     /** auto (حسب الجهاز) أو light أو dark */
     val theme: StateFlow<String> = _theme.asStateFlow()
     @Volatile private var started = false
+    /** فيه عائلة تجريبية محمّلة؟ (الشاشة تراقبه، عشان يتحدّث بعد التحميل والمسح) */
+    private val _demoExists = MutableStateFlow(false)
+    val demoExists: StateFlow<Boolean> = _demoExists.asStateFlow()
 
     private fun prefs(c: Context) = c.applicationContext.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
@@ -34,6 +41,7 @@ object Family {
     fun start(c: Context): Unit = synchronized(this) {
         if (started) return
         val p = prefs(c)
+        _demoExists.value = hasDemo(c)
         _space.value = if (p.getString("space", MINE) == DEMO && hasDemo(c)) DEMO else MINE
         _theme.value = p.getString("theme", "auto").takeIf { it in setOf("auto", "light", "dark") } ?: "auto"
         started = true
@@ -43,8 +51,34 @@ object Family {
         stores.getOrPut(space) {
             val app = c.applicationContext
             if (space == DEMO) FamilyStore(FamilyDb.open(app, DEMO_DB), app.filesDir, "undo-demo.json")
-            else FamilyStore(FamilyDb.open(app), app.filesDir)
+            else FamilyStore(FamilyDb.open(app), app.filesDir).also { watchFilled(app, it) }
         }
+    }
+
+    /**
+     * التذكير ما ينبّه في يوم فيه تسجيل: بعد كل حفظ في بياناتك (مو التجريبية) نرسل الأيام المعبّاة من أمس وطالع.
+     */
+    private fun watchFilled(app: Context, s: FamilyStore) {
+        s.scope.launch {
+            s.state
+                .filter { it.status == FamilyStore.Status.Ok }
+                .map { st -> filledDays(st.data) }
+                .distinctUntilChanged()
+                .collect { days -> withContext(Dispatchers.IO) { runCatching { Reminders.update(app, null, null, null, days) } } }
+        }
+    }
+
+    fun filledDays(d: io.github.emadqi.familytracker.data.FamilyData, today: java.time.LocalDate = java.time.LocalDate.now()): List<String> {
+        val from = today.minusDays(1).toString()
+        return d.entries.asSequence().map { it.date }.filter { it >= from }.toSortedSet().toList().takeLast(60)
+    }
+
+    /** الضغط على تنبيه التذكير: يفتح تسجيل اليوم في بياناتك. */
+    private val _openToday = MutableStateFlow(0)
+    val openToday: StateFlow<Int> = _openToday.asStateFlow()
+    fun requestToday(c: Context) {
+        if (_space.value != MINE) setSpace(c, MINE)
+        _openToday.value++
     }
 
     fun hasDemo(c: Context) = c.applicationContext.getDatabasePath(DEMO_DB).exists()
@@ -67,6 +101,7 @@ object Family {
         val r = s.importReplace(demo)
         if (r is FamilyStore.Result.Ok) {
             s.deleteSnapshot() // ما نحتاج «تراجع» عن تحميل التجريبية
+            _demoExists.value = true
             setSpace(c, DEMO)
         }
         return r
@@ -79,6 +114,7 @@ object Family {
         val app = c.applicationContext
         app.deleteDatabase(DEMO_DB)
         File(app.filesDir, "undo-demo.json").delete()
+        _demoExists.value = hasDemo(app)
     }
 
     /** للاختبارات بس: يقفل القواعد عشان الفتحة الجاية تقرأ من القرص من جديد. */

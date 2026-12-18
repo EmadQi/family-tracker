@@ -143,3 +143,89 @@ fun UndoCard(time: String, enabled: Boolean, onRestore: () -> Unit, onDelete: ()
         )
     }
 }
+
+private val WEEK_ORDER = listOf(6, 0, 1, 2, 3, 4, 5) // السبت أول، والأرقام 0 = الأحد
+private val DAY_NAMES = listOf("الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت")
+
+/** «اليوم 9:00 م» أو «غدًا …» أو اسم اليوم. */
+fun nextReminderText(ms: Long): String {
+    val t = java.time.Instant.ofEpochMilli(ms).atZone(java.time.ZoneId.systemDefault())
+    val today = java.time.LocalDate.now()
+    val day = when (t.toLocalDate()) { today -> "اليوم"; today.plusDays(1) -> "غدًا"; else -> DAY_NAMES[t.dayOfWeek.value % 7] }
+    return "$day ${clock12("%02d:%02d".format(java.util.Locale.ROOT, t.hour, t.minute))}"
+}
+
+/** حالة التذكير للشاشة (من SharedPreferences حق أندرويد). */
+data class ReminderView(val on: Boolean, val times: List<String>, val days: Set<Int>, val enabled: Boolean, val next: Long?)
+
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun ReminderCard(r: ReminderView, onTurn: (Boolean) -> Unit, onTimes: (List<String>) -> Unit, onDays: (Set<Int>) -> Unit, onEnable: () -> Unit) {
+    var editing by remember { mutableStateOf<Int?>(null) } // رقم الوقت اللي ينعدّل (أو times.size لوقت جديد)
+    val times = r.times.ifEmpty { listOf(io.github.emadqi.familytracker.Reminders.DEFAULT_TIME) }
+    PlainCard("reminder-card") {
+        Title("⏰ التذكير")
+        Row(
+            Modifier.fillMaxWidth().toggleableRow(r.on, onTurn).testTag("reminder-on"),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("تذكير يومي بالتسجيل", modifier = Modifier.weight(1f))
+            androidx.compose.material3.Switch(checked = r.on, onCheckedChange = null)
+        }
+        if (!r.on) {
+            Hint("تنبيه يومي في الوقت الذي تختاره، حتى لا يفوتك تسجيل يوم عائلتك.")
+            return@PlainCard
+        }
+        times.forEachIndexed { i, t ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TimeBox("الوقت", t, Modifier.weight(1f).testTag("reminder-time-$i")) { editing = i }
+                if (times.size > 1) TextButton(onClick = { onTimes(times.filterIndexed { j, _ -> j != i }) }, modifier = Modifier.testTag("reminder-del-$i")) {
+                    Text("حذف", color = MaterialTheme.colorScheme.error)
+                }
+            }
+        }
+        if (times.size < io.github.emadqi.familytracker.Reminders.MAX_TIMES) {
+            TextButton(onClick = { editing = times.size }, modifier = Modifier.testTag("reminder-add")) { Text("＋ إضافة وقت") }
+        }
+        Hint("أيام التذكير")
+        androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.testTag("reminder-days")) {
+            WEEK_ORDER.forEach { d ->
+                androidx.compose.material3.FilterChip(
+                    selected = d in r.days,
+                    onClick = { onDays(if (d in r.days) r.days - d else r.days + d) },
+                    label = { Text(DAY_NAMES[d]) },
+                    modifier = Modifier.testTag("reminder-day-$d"),
+                )
+            }
+        }
+        if (!r.enabled) {
+            Text("⚠️ التنبيهات متوقفة لتطبيق سجل العائلة من إعدادات الجوال، لذلك لن يصلك التذكير.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            Button(onClick = onEnable, modifier = Modifier.fillMaxWidth().testTag("reminder-enable")) { Text("السماح بالتنبيهات") }
+        }
+        Hint(
+            (if (r.next != null) "التذكير القادم: ${nextReminderText(r.next)}. " else if (r.days.isEmpty()) "اختر يومًا واحدًا على الأقل. " else "") +
+                "إذا سجّلت قبل موعد التذكير، فلن يصلك تذكير في ذلك اليوم.",
+            Modifier.testTag("reminder-next"),
+        )
+    }
+    editing?.let { i ->
+        val cur = times.getOrNull(i) ?: io.github.emadqi.familytracker.Reminders.DEFAULT_TIME
+        val st = androidx.compose.material3.rememberTimePickerState(cur.substring(0, 2).toInt(), cur.substring(3, 5).toInt(), is24Hour = false)
+        AlertDialog(
+            onDismissRequest = { editing = null },
+            title = { Text("وقت التذكير") },
+            text = { androidx.compose.material3.TimePicker(st) },
+            confirmButton = {
+                TextButton(onClick = {
+                    val t = "%02d:%02d".format(java.util.Locale.ROOT, st.hour, st.minute)
+                    onTimes(if (i < times.size) times.mapIndexed { j, x -> if (j == i) t else x } else times + t)
+                    editing = null
+                }, modifier = Modifier.testTag("time-ok")) { Text("تم") }
+            },
+            dismissButton = { TextButton(onClick = { editing = null }) { Text("إلغاء") } },
+        )
+    }
+}
+
+private fun Modifier.toggleableRow(on: Boolean, onChange: (Boolean) -> Unit) =
+    this.then(Modifier.selectable(on, role = Role.Switch) { onChange(!on) })

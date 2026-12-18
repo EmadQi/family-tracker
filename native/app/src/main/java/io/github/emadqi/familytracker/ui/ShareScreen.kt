@@ -13,6 +13,10 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,10 +33,13 @@ import io.github.emadqi.familytracker.data.FamilyData
 
 /** «المشاركة»: البيانات، والتصدير (نسخة احتياطية)، والاستيراد. */
 @Composable
-fun ShareScreen(d: FamilyData, enabled: Boolean, undo: @Composable () -> Unit = {}, onImport: () -> Unit, onExport: (memberIds: Set<String>, toDownloads: Boolean) -> Unit) {
+fun ShareScreen(d: FamilyData, enabled: Boolean, undo: @Composable () -> Unit = {}, onImport: () -> Unit, onExport: (memberIds: Set<String>, toDownloads: Boolean, pass: String) -> Unit) {
     // الأفراد اللي ما ينصدّرون (الافتراضي: الكل ينصدّر، والفرد الجديد ينصدّر تلقائيًا)
     var skip by remember { mutableStateOf(emptySet<String>()) }
     val ids = d.members.map { it.id }.filter { it !in skip }.toSet()
+    var pass by remember { mutableStateOf("") }
+    var again by remember { mutableStateOf("") }
+    val passOk = pass.isEmpty() || pass == again
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), modifier = Modifier.fillMaxWidth().testTag("export-card")) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -48,12 +55,29 @@ fun ShareScreen(d: FamilyData, enabled: Boolean, undo: @Composable () -> Unit = 
                         Text(m.name, modifier = Modifier.padding(start = 8.dp))
                     }
                 }
+                OutlinedTextField(
+                    value = pass, onValueChange = { pass = it.take(200) }, singleLine = true,
+                    label = { Text("🔒 كلمة سر للملف (اختياري)") }, placeholder = { Text("اتركها فارغة لملف بدون كلمة سر") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+                    modifier = Modifier.fillMaxWidth().testTag("export-pass"),
+                )
+                if (pass.isNotEmpty()) {
+                    OutlinedTextField(
+                        value = again, onValueChange = { again = it.take(200) }, singleLine = true,
+                        label = { Text("أكّد كلمة السر") }, isError = again.isNotEmpty() && !passOk,
+                        visualTransformation = PasswordVisualTransformation(),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+                        modifier = Modifier.fillMaxWidth().testTag("export-pass-again"),
+                    )
+                    Hint(if (again.isNotEmpty() && !passOk) "كلمتا السر غير متطابقتين." else "لن يُفتح الملف إلا بكلمة السر. إذا نسيتها فلا توجد أي طريقة لفتح الملف.")
+                }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    Button(onClick = { onExport(ids, true) }, enabled = enabled && !d.isEmpty, modifier = Modifier.fillMaxWidth().testTag("export-downloads")) {
+                    Button(onClick = { onExport(ids, true, pass) }, enabled = enabled && !d.isEmpty && passOk, modifier = Modifier.fillMaxWidth().testTag("export-downloads")) {
                         Text("⬇️ حفظ في التنزيلات")
                     }
                 }
-                OutlinedButton(onClick = { onExport(ids, false) }, enabled = enabled && !d.isEmpty, modifier = Modifier.fillMaxWidth().testTag("export-share")) {
+                OutlinedButton(onClick = { onExport(ids, false, pass) }, enabled = enabled && !d.isEmpty && passOk, modifier = Modifier.fillMaxWidth().testTag("export-share")) {
                     Text("مشاركة")
                 }
             }

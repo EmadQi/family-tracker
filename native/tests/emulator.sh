@@ -34,8 +34,8 @@ instrument() { # يشغّل اختبارات ويتأكد إنها نجحت
   fi
 }
 
-step "اختبارات الحفظ والاستيراد وشاشة اليوم (StoreTest و ImportScreenTest و EntryScreenTest)"
-instrument all -e notClass $PKG.KillTest
+step "اختبارات الحفظ والاستيراد وشاشة اليوم والمرحلة 2 والتذكير (StoreTest و ImportScreenTest و EntryScreenTest و Phase2Test و ReminderTest)"
+instrument all -e notClass $PKG.KillTest,$PKG.ReminderUpdate
 
 step "قتل التطبيق: نحفظ (استيراد وتعديلات صغيرة)، نوقفه إجباريًا، ونفتح من جديد"
 instrument kill-before -e class $PKG.KillTest#before
@@ -47,6 +47,17 @@ instrument kill-after -e class $PKG.KillTest#after
 step "تحديث فوق النسخة نفسها: البيانات تبقى"
 adb install -r "$DIR/family-tracker-debug.apk"
 instrument update-after -e class $PKG.KillTest#after
+
+step "التذكير يرجع بعد التحديث (بدون force-stop قبل التثبيت)"
+instrument reminder-before -e class $PKG.ReminderUpdate#before
+adb install -r "$DIR/family-tracker-debug.apk"
+ok=0
+for i in $(seq 1 20); do
+  if adb shell dumpsys alarm | grep -q "$PKG"; then ok=1; break; fi
+  sleep 1
+done
+[ $ok = 1 ] || fail "منبّه التذكير ما رجع بعد التحديث"
+echo "✓ المنبّه رجع بعد التحديث"
 
 step "صور النهاري والليلي (في test-output)"
 for mode in no yes; do

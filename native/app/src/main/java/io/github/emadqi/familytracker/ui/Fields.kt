@@ -225,7 +225,7 @@ private fun TimeRangeField(item: Item, value: JsonObject?, onChange: (JsonElemen
 private fun range(from: String, to: String) = buildJsonObject { put("from", from); put("to", to) }
 
 @Composable
-private fun TimeBox(title: String, time: String, modifier: Modifier, onClick: () -> Unit) {
+internal fun TimeBox(title: String, time: String, modifier: Modifier, onClick: () -> Unit) {
     Surface(onClick = onClick, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surfaceVariant, modifier = modifier) {
         Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(title, style = MaterialTheme.typography.bodySmall)

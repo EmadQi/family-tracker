@@ -243,6 +243,32 @@ class EntryScreenTest {
         ui.waitUntilAtLeastOneExists(hasText("يوم العائلة"), 5_000)
     }
 
+    @Test fun exportWithPasswordOpensOnlyWithIt() {
+        if (android.os.Build.VERSION.SDK_INT < 29) return
+        open()
+        addFirst("ليان")
+        text("📚 قراءة").performClick()
+        val d = disk { it.entries.size == 1 }
+        ui.onNodeWithTag("tab-share").performClick()
+        val name = "family-tracker-$today-locked.json"
+        deleteDownload(name)
+        tag("export-pass").performTextInput("سر-العائلة 2026")
+        tag("export-pass-again").performTextInput("غلط")
+        tag("export-downloads").assertIsNotEnabled() // كلمتا السر غير متطابقتين
+        tag("export-pass-again").performTextClearance()
+        tag("export-pass-again").performTextInput("سر-العائلة 2026")
+        tag("export-downloads").performClick()
+        ui.waitUntilAtLeastOneExists(hasText("تم الحفظ في التنزيلات بكلمة سر 🔒 ✓ ($name)"), 30_000)
+        val text = readDownload(name)
+        assertNotNull("الملف ما انحفظ في التنزيلات", text)
+        assertTrue("الملف مو مقفول", !text!!.contains("ليان") && text.contains("aes-gcm"))
+        val box = (Codec.parseFile(text) as Codec.Parsed.Locked).box
+        assertEquals(null, io.github.emadqi.familytracker.data.Crypto.decrypt(box, "غلط"))
+        val parsed = Codec.parseDecrypted(io.github.emadqi.familytracker.data.Crypto.decrypt(box, "سر-العائلة 2026")!!) as Codec.Parsed.Data
+        assertEquals(TestFiles.canonical(d.copy(currentMemberId = null)), TestFiles.canonical(parsed.data.copy(currentMemberId = null)))
+        deleteDownload(name)
+    }
+
     private fun readDownload(name: String): String? {
         val r = TestFiles.app.contentResolver
         r.query(MediaStore.Downloads.EXTERNAL_CONTENT_URI, arrayOf(MediaStore.MediaColumns._ID), "${MediaStore.MediaColumns.DISPLAY_NAME} = ?", arrayOf(name), null)?.use { c ->

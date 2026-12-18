@@ -54,6 +54,8 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.emadqi.familytracker.BuildConfigInfo
 import io.github.emadqi.familytracker.Family
+import io.github.emadqi.familytracker.Reminders
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.foundation.isSystemInDarkTheme
 import io.github.emadqi.familytracker.data.Codec
 import io.github.emadqi.familytracker.data.Crypto
@@ -99,6 +101,49 @@ fun FamilyApp(store: FamilyStore, space: String = Family.MINE, theme: String = "
         var snapTick by remember { mutableStateOf(0) }
         val snapTime = remember(state.data, snapTick) { store.snapshotTime() }
         val version = BuildConfigInfo.versionName(context)
+        val demoExists by Family.demoExists.collectAsStateWithLifecycle()
+
+        // الضغط على تنبيه التذكير: تسجيل اليوم
+        val openToday by Family.openToday.collectAsStateWithLifecycle()
+        var handledOpen by rememberSaveable { mutableStateOf(Family.openToday.value) }
+        LaunchedEffect(openToday) {
+            if (openToday != handledOpen) { handledOpen = openToday; tab = Tab.Entry; date = LocalDate.now().toString() }
+        }
+
+        // التذكير: الإعداد في أندرويد، ونقراه من جديد لما يرجع المستخدم للتطبيق (يمكن غيّر التنبيهات من الإعدادات)
+        fun readReminders(): ReminderView = Reminders.config(context).let {
+            ReminderView(it.on, it.times, it.days, Reminders.enabled(context), Reminders.nextAt(context))
+        }
+        var reminders by remember { mutableStateOf(readReminders()) }
+        LifecycleResumeEffect(Unit) { reminders = readReminders(); onPauseOrDispose {} }
+        fun setReminders(on: Boolean? = null, times: List<String>? = null, days: List<Int>? = null) {
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    runCatching { Reminders.update(context, on, times, days, Family.filledDays(Family.store(context).state.value.data)) }.isSuccess
+                }
+                if (!ok) snack.showSnackbar("⚠️ تعذّر حفظ إعداد التذكير، حاول مرة أخرى")
+                reminders = readReminders()
+            }
+        }
+        val notifyPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { reminders = readReminders() }
+        /** يطلب إذن التنبيهات مرة، وبعدها (لو رفض) يفتح إعدادات التنبيهات للتطبيق. */
+        fun enableNotifications() {
+            val p = context.getSharedPreferences("reminders", Context.MODE_PRIVATE)
+            val granted = android.os.Build.VERSION.SDK_INT < 33 ||
+                context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            val activity = context as? android.app.Activity
+            val canAsk = !granted && (!p.getBoolean("asked", false) ||
+                activity?.shouldShowRequestPermissionRationale(android.Manifest.permission.POST_NOTIFICATIONS) == true)
+            if (canAsk) {
+                p.edit().putBoolean("asked", true).apply()
+                notifyPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+            } else if (!Reminders.enabled(context)) {
+                runCatching {
+                    context.startActivity(android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName))
+                }
+            }
+        }
 
         LaunchedEffect(Unit) { store.load() }
 
@@ -183,13 +228,17 @@ fun FamilyApp(store: FamilyStore, space: String = Family.MINE, theme: String = "
                             )
                         },
                         onImport = { picker.launch(arrayOf("*/*")) },
-                        onExport = { ids, toDownloads ->
+                        onExport = { ids, toDownloads, pass ->
                             scope.launch {
-                                val name = "family-tracker-${LocalDate.now()}.json"
-                                val text = Codec.toJson(d, Instant.now().toString(), ids).toString()
+                                val plain = Codec.toJson(d, Instant.now().toString(), ids).toString()
+                                // بكلمة سر: نفس صيغة النسخة القديمة (…-locked.json)
+                                val name = "family-tracker-${LocalDate.now()}${if (pass.isEmpty()) "" else "-locked"}.json"
+                                val text = if (pass.isEmpty()) plain else try {
+                                    withContext(Dispatchers.Default) { Crypto.encrypt(plain, pass).toString() }
+                                } catch (e: Exception) { say("تعذّر قفل الملف بكلمة السر"); return@launch }
                                 if (toDownloads) {
                                     val ok = withContext(Dispatchers.IO) { Export.saveToDownloads(context, name, text) }
-                                    say(if (ok) "تم الحفظ في التنزيلات ✓ ($name)" else "تعذّر الحفظ في التنزيلات. جرّب «مشاركة».")
+                                    say(if (ok) "تم الحفظ في التنزيلات${if (pass.isEmpty()) "" else " بكلمة سر 🔒"} ✓ ($name)" else "تعذّر الحفظ في التنزيلات. جرّب «مشاركة».")
                                 } else if (!Export.share(context, name, text)) {
                                     say("تعذّرت المشاركة")
                                 }
@@ -199,8 +248,21 @@ fun FamilyApp(store: FamilyStore, space: String = Family.MINE, theme: String = "
                     Tab.Settings -> SettingsScreen(
                         d, enabled = enabled, version = version,
                         extra = {
+                            ReminderCard(
+                                reminders,
+                                onTurn = { on ->
+                                    if (on) {
+                                        enableNotifications()
+                                        setReminders(on = true, times = reminders.times.ifEmpty { listOf(Reminders.DEFAULT_TIME) },
+                                            days = reminders.days.ifEmpty { (0..6).toSet() }.toList())
+                                    } else { setReminders(on = false); say("تم إيقاف التذكير") }
+                                },
+                                onTimes = { setReminders(times = it) },
+                                onDays = { setReminders(days = it.toList()) },
+                                onEnable = { enableNotifications() },
+                            )
                             DemoCard(
-                                space = space, hasDemo = Family.hasDemo(context),
+                                space = space, hasDemo = demoExists,
                                 onLoad = {
                                     busy = "جارٍ تجهيز العائلة التجريبية…"
                                     scope.launch {
