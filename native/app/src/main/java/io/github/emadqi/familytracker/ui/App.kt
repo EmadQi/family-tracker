@@ -204,6 +204,7 @@ fun FamilyApp(store: FamilyStore, space: String = Family.MINE, theme: String = "
                         d, date, onDate = { date = it }, enabled = enabled,
                         act = EntryActions(
                             setEntry = { owner, itemId, v -> save { store.setEntry(owner, date, itemId, v) } },
+                            toggle = { owner, itemId, o -> save { store.toggleEntry(owner, date, itemId, o) } },
                             addOption = { owner, itemId, name -> save { store.addOption(itemId, name, owner, date) } },
                             pickMember = { id -> save { store.setCurrentMember(id) } },
                             addMember = { name -> save { store.addMember(name) } },
@@ -219,7 +220,7 @@ fun FamilyApp(store: FamilyStore, space: String = Family.MINE, theme: String = "
                                 onRestore = {
                                     scope.launch {
                                         when (val r = store.restoreSnapshot()) {
-                                            is FamilyStore.Result.Ok -> say("تم استرجاع بياناتك ✓")
+                                            is FamilyStore.Result.Ok -> { snapTick++; say("تم استرجاع بياناتك ✓") }
                                             is FamilyStore.Result.Failed -> say(r.message)
                                         }
                                     }

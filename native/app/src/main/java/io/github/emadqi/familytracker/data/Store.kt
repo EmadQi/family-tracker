@@ -166,12 +166,38 @@ class FamilyStore(private val db: FamilyDb, private val filesDir: File, private 
      * يحفظ قيمة عنصر في يوم (للعائلة أو لفرد). القيمة الفاضية (أو null) تمسح السجل، مثل الضغطة الثانية على خيار محدد.
      * القيمة تنظَّف بنفس قواعد الملف (Codec.cleanValue).
      */
-    suspend fun setEntry(memberId: String, date: String, itemId: String, value: JsonElement?): Boolean = lock.withLock {
+    suspend fun setEntry(memberId: String, date: String, itemId: String, value: JsonElement?): Boolean =
+        lock.withLock { setEntryLocked(memberId, date, itemId, value) }
+
+    /**
+     * يضيف خيار أو يشيله (اختيار متعدد، أو اختيار واحد والضغطة الثانية تلغيه، أو «مين حضر» بترتيب الأفراد).
+     * الحساب هنا داخل القفل من آخر قيمة محفوظة، مو من الشاشة: لو ضغط خيارين بسرعة قبل ما يخلص حفظ الأول،
+     * الثاني ينحسب فوق الأول وما يضيع (صار في اختبار المحاكي 18 ديسمبر).
+     */
+    suspend fun toggleEntry(memberId: String, date: String, itemId: String, option: String): Boolean = lock.withLock {
+        val d = _state.value.data
+        val item = d.items.firstOrNull { it.id == itemId } ?: return false
+        val cur = d.entries.firstOrNull { it.memberId == memberId && it.date == date && it.itemId == itemId }?.value
+        fun list(v: JsonElement?) = (v as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.content } ?: emptyList()
+        fun arr(l: List<String>) = l.takeIf { it.isNotEmpty() }?.let { JsonArray(it.map(::JsonPrimitive)) }
+        val next: JsonElement? = when (item.type) {
+            "multi" -> list(cur).let { l -> arr(if (option in l) l - option else l + option) }
+            "members" -> list(cur).let { l ->
+                val chosen = if (option in l) l.toSet() - option else l.toSet() + option
+                arr(d.members.map { it.id }.filter { it in chosen })
+            }
+            "select" -> if ((cur as? JsonPrimitive)?.content == option) null else JsonPrimitive(option)
+            else -> return false
+        }
+        setEntryLocked(memberId, date, itemId, next)
+    }
+
+    private suspend fun setEntryLocked(memberId: String, date: String, itemId: String, value: JsonElement?): Boolean {
         val item = _state.value.data.items.firstOrNull { it.id == itemId } ?: return false
         if (!Codec.validDate(date)) return false
         val clean = value?.let { Codec.cleanValue(item.type, it, _state.value.data.members.map { m -> m.id }.toSet()) }
         val key = "$memberId|$date|$itemId"
-        small(
+        return small(
             next = { d ->
                 val old = d.entries.indexOfFirst { it.key == key }
                 when {

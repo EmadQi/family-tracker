@@ -8,6 +8,8 @@ import io.github.emadqi.familytracker.data.Codec
 import io.github.emadqi.familytracker.data.FAMILY
 import io.github.emadqi.familytracker.data.FamilyDb
 import io.github.emadqi.familytracker.data.FamilyStore
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -104,6 +106,28 @@ class StoreTest {
 
     /** اللي في الشاشة = اللي في القاعدة بعد فتحة جديدة. */
     private fun assertSameAsDisk(s: FamilyStore) = assertEquals(canonical(s.state.value.data), canonical(reopen().state.value.data))
+
+    /** ضغطات سريعة ورا بعض (قبل ما يخلص حفظ اللي قبلها): كلها تنحفظ، وما فيه وحدة تمسح الثانية. */
+    @Test fun rapidTogglesAreAllKept() = runBlocking {
+        val s = reopen()
+        assertTrue(s.addMember("ليان")); assertTrue(s.addMember("يوسف"))
+        val (a, b) = s.state.value.data.members.map { it.id }
+        val jobs = listOf("📚 قراءة", "🎨 رسم", "⚽ كرة قدم").map { o -> s.scope.async { s.toggleEntry(a, day, "hobbies", o) } } +
+            listOf(b, a).map { m -> s.scope.async { s.toggleEntry(FAMILY, day, "eventAbsent", m) } }
+        assertTrue(jobs.awaitAll().all { it })
+        val d = reopen().state.value.data
+        assertEquals("""["📚 قراءة","🎨 رسم","⚽ كرة قدم"]""", d.entries.single { it.memberId == a && it.itemId == "hobbies" }.value.toString())
+        // «مين ما حضر» بترتيب الأفراد مهما كان ترتيب الضغط
+        assertEquals("""["$a","$b"]""", d.entries.single { it.memberId == FAMILY && it.itemId == "eventAbsent" }.value.toString())
+        // الضغطة الثانية تشيل، واختيار واحد: الثانية على نفس الخيار تلغيه
+        val s2 = reopen()
+        assertTrue(s2.toggleEntry(a, day, "hobbies", "🎨 رسم"))
+        assertTrue(s2.toggleEntry(a, day, "dayType", "🎒 دراسة"))
+        assertTrue(s2.toggleEntry(a, day, "dayType", "🎒 دراسة"))
+        val d2 = reopen().state.value.data
+        assertEquals("""["📚 قراءة","⚽ كرة قدم"]""", d2.entries.single { it.memberId == a && it.itemId == "hobbies" }.value.toString())
+        assertTrue(d2.entries.none { it.itemId == "dayType" })
+    }
 
     @Test fun everyFieldTypeSurvivesReopen() = runBlocking {
         val s = reopen()

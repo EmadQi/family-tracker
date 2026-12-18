@@ -60,6 +60,8 @@ fun showDay(iso: String): String = LocalDate.parse(iso).format(shortFormat)
 /** أفعال شاشة «اليوم»، والحفظ نفسه في FamilyStore. */
 class EntryActions(
     val setEntry: (owner: String, itemId: String, value: JsonElement?) -> Unit,
+    /** خيار في اختيار متعدد أو واحد أو «مين حضر»: يضيفه أو يشيله. */
+    val toggle: (owner: String, itemId: String, option: String) -> Unit,
     val addOption: (owner: String, itemId: String, name: String) -> Unit,
     val pickMember: (String) -> Unit,
     val addMember: (String) -> Unit,
@@ -163,7 +165,8 @@ private fun SectionCard(d: FamilyData, s: Section, owner: String, date: String, 
                 val value = d.entries.firstOrNull { e -> e.memberId == owner && e.date == date && e.itemId == it.id }?.value
                 // المفتاح: لو تغيّر اليوم أو الفرد، الحقل يبدأ من جديد بقيمته
                 androidx.compose.runtime.key(owner, date, it.id) {
-                    Field(it, value, d.members, onChange = { v -> if (enabled) act.setEntry(owner, it.id, v) }, onAddOption = { if (enabled) onAdd(it) })
+                    Field(it, value, d.members, onChange = { v -> if (enabled) act.setEntry(owner, it.id, v) }, onAddOption = { if (enabled) onAdd(it) },
+                        onToggle = { o -> if (enabled) act.toggle(owner, it.id, o) })
                 }
             }
         }

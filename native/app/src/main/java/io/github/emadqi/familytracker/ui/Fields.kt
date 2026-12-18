@@ -62,6 +62,7 @@ fun Field(
     members: List<Member>,
     onChange: (JsonElement?) -> Unit,
     onAddOption: () -> Unit,
+    onToggle: (String) -> Unit = {},
 ) {
     val tag = "field-${item.id}"
     when (item.type) {
@@ -90,11 +91,8 @@ fun Field(
                 members.forEach { m ->
                     FilterChip(
                         selected = m.id in chosen,
-                        onClick = {
-                            val next = if (m.id in chosen) chosen - m.id else chosen + m.id
-                            // بنفس ترتيب الأفراد
-                            onChange(members.map { it.id }.filter { it in next }.takeIf { it.isNotEmpty() }?.let { l -> JsonArray(l.map(::JsonPrimitive)) })
-                        },
+                        // الإضافة والشيل يتحسبون داخل الحفظ من آخر قيمة محفوظة (ضغطتين سريعتين ما يضيع منها شي)
+                        onClick = { onToggle(m.id) },
                         label = { Text(m.name) },
                     )
                 }
@@ -112,15 +110,8 @@ fun Field(
                 shown.forEach { o ->
                     FilterChip(
                         selected = o in chosen,
-                        onClick = {
-                            if (multi) {
-                                val next = if (o in chosen) chosen - o else chosen + o
-                                onChange(next.takeIf { it.isNotEmpty() }?.let { l -> JsonArray(l.map(::JsonPrimitive)) })
-                            } else {
-                                // الضغطة الثانية على نفس الخيار تلغيه
-                                onChange(if (o in chosen) null else JsonPrimitive(o))
-                            }
-                        },
+                        // الضغطة الثانية على نفس الخيار تلغيه. الحساب داخل الحفظ من آخر قيمة محفوظة.
+                        onClick = { onToggle(o) },
                         label = { Text(o) },
                     )
                 }
