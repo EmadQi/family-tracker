@@ -192,8 +192,10 @@ class EntryScreenTest {
 
         // الحذف بعد التأكيد يمسح سجلاته
         ui.onNodeWithTag("tab-settings").performClick()
-        ui.onNodeWithTag("member-delete-1").performClick()
-        ui.onNodeWithText("حذف \"يوسف الصغير\" وكل سجلاته؟").assertExists()
+        ui.waitUntilAtLeastOneExists(hasTestTag("member-delete-1"), 10_000)
+        Thread.sleep(500); ui.waitForIdle()
+        tag("member-delete-1").performClick()
+        ui.waitUntilAtLeastOneExists(hasText("حذف \"يوسف الصغير\" وكل سجلاته؟"), 10_000)
         ui.onNodeWithTag("delete-ok").performClick()
         val after = disk { d2 -> d2.members.size == 1 }
         assertTrue(after.entries.none { it.memberId == yousef })

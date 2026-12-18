@@ -75,7 +75,13 @@ class FamilyStore(private val db: FamilyDb, private val filesDir: File, private 
     }
 
     /** يقرأ كل البيانات من القاعدة، أو null لو القاعدة ما انكتب فيها شي (أول فتح). */
-    fun readAll(): FamilyData? {
+    fun readAll(): FamilyData? = db.runInTransaction<FamilyData?> { readAllNow() }
+
+    /**
+     * داخل Transaction: كل الجداول من نفس اللحظة. بدونها، قراءة كبيرة (آلاف السجلات تنقرى على دفعات)
+     * مع حفظ في نفس الوقت تطلّع بيانات مخلوطة أو SQLiteBlobTooBigException (صار في اختبار المحاكي 18 ديسمبر).
+     */
+    private fun readAllNow(): FamilyData? {
         if (dao.meta("initialized")?.value != "1") return null
         val members = dao.members().map { Member(it.id, it.name) }
         val sections = dao.sections().map { Section(it.id, it.name, it.scope, it.summary, it.isDefault, it.memberId) }
