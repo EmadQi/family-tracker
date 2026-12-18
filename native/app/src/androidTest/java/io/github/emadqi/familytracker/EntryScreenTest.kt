@@ -178,7 +178,11 @@ class EntryScreenTest {
 
         // نختار يوسف من شاشة اليوم ونسجّل له
         ui.onNodeWithTag("tab-entry").performClick()
-        ui.onNode(hasText("يوسف الصغير") and hasAnyAncestor(hasTestTag("members-strip"))).performScrollTo().performClick()
+        // الكيبورد ينقفل بحركة وتتحرك الشاشة معه: ننتظر لين يختفي، عشان الضغطة تجي على الزر
+        Thread.sleep(1500); ui.waitForIdle()
+        val chip = hasText("يوسف الصغير") and hasAnyAncestor(hasTestTag("members-strip"))
+        ui.onNode(chip).performScrollTo().performClick()
+        ui.waitUntilAtLeastOneExists(hasText("آخر السجلات لـ يوسف الصغير"), 10_000)
         disk { it.currentMemberId == yousef }
         text("🏃 مشي وجري").performClick()
         disk { value(it, yousef, "hobbies") != null }
