@@ -393,7 +393,7 @@ private fun Periods(d: FamilyData, cu: SumUi, onUi: (SumUi.() -> SumUi) -> Unit,
                 Box(Modifier.size(12.dp).clip(CircleShape).background(colorOf(d, p.member.id)))
                 Column(Modifier.weight(1f)) {
                     Text((if (!single) "${p.member.name} · " else "") + when_, fontWeight = FontWeight.Bold)
-                    if (p.reasons.isNotEmpty()) Hint(p.reasons.joinToString("، "))
+                    if (p.reasons.isNotEmpty()) Hint(p.reasons.joinToString("، ") { plain(it) })
                 }
                 Text(daysWord(p.period.length), style = MaterialTheme.typography.labelLarge)
             }

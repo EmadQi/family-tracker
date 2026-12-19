@@ -15,6 +15,9 @@ jobs:
   build:
     name: بناء APK واختبار الملفات
     runs-on: ubuntu-latest
+    outputs:
+      signed: ${{ steps.key.outputs.signed }}
+      version: ${{ steps.ver.outputs.name }}
     defaults:
       run:
         working-directory: native
@@ -32,8 +35,12 @@ jobs:
             native/gradle/wrapper/gradle-wrapper.properties
       - name: أدوات أندرويد
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;37.0.0" > /dev/null
-      - name: رقم النسخة (عدد الـ commits، يزيد دائمًا)
-        run: echo "VERSION_CODE=$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
+      - id: ver
+        name: رقم النسخة (عدد الـ commits، يزيد دائمًا)
+        run: |
+          echo "VERSION_CODE=$(git rev-list --count HEAD)" >> "$GITHUB_ENV"
+          app=$(sed -n 's/.*appVersion = "\([0-9.]*\)".*/\1/p' app/build.gradle.kts | head -1)
+          echo "name=$app.$(git rev-list --count HEAD)" >> "$GITHUB_OUTPUT"
       - id: key
         name: مفتاح التوقيع
         env:
@@ -42,6 +49,7 @@ jobs:
           if [ -n "$KEYSTORE_BASE64" ]; then
             echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/family-tracker.p12"
             echo "KEYSTORE_FILE=$RUNNER_TEMP/family-tracker.p12" >> "$GITHUB_ENV"
+            echo "signed=true" >> "$GITHUB_OUTPUT"
           else
             echo "::warning::مفتاح التوقيع مو موجود في أسرار المستودع، فالنسخة للتجربة فقط"
           fi
@@ -113,3 +121,29 @@ jobs:
           name: native-test-output-${{ matrix.api }}
           path: test-output
           retention-days: 7
+
+  release:
+    name: النشر في Releases
+    needs: [build, emulator]
+    if: github.ref == 'refs/heads/main' && needs.build.outputs.signed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: native-apk
+      - name: رفع الملف
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+          SUBJECT: ${{ github.event.head_commit.message }}
+        run: |
+          {
+            echo "نزّل ملف family-tracker.apk من تحت وافتحه من الجوال. يتثبت فوق النسخة القديمة وبياناتك تبقى."
+            echo
+            echo "آخر تعديل: $(printf '%s' "$SUBJECT" | head -1)"
+          } > notes.md
+          gh release create "v$VERSION" family-tracker.apk --target "$GITHUB_SHA" --title "سجل العائلة $VERSION" --notes-file notes.md --latest \
+            || gh release upload "v$VERSION" family-tracker.apk --clobber

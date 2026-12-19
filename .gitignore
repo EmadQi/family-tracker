@@ -3,20 +3,12 @@
 !.claude/skills/
 !.claude/skills/**
 .DS_Store
-node_modules/
-# www تتبنى من ملفات الويب اللي في الجذر (npm run www)، فما ترتفع
-www/
-android/app/build/
-android/build/
-android/.gradle/
 *.log
 test-output/
 *.apk
 *.p12
 *.keystore
 *.jks
-# نسخة Capacitor القديمة: ملفات woff2 تنزل وقت البناء (تنحذف يوم التبديل). ملفات OTF الرسمية في native/fonts/thmanyah
-fonts/thmanyah-*
 
 # graphify (rebuilt locally with: graphify update .)
 graphify-out/
