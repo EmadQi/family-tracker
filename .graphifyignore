@@ -1,0 +1,13 @@
+# keep the graph small: only our own code and docs, not libraries, fonts, builds, copied skills, or test data
+native/fonts/
+native/build/
+native/app/build/
+native/app/schemas/
+native/app/src/test/resources/
+native/app/src/androidTest/assets/
+native/tests/test-output/
+.claude/skills/
+design-proposals/
+icons/
+fonts/
+android/

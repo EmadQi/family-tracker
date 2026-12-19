@@ -17,3 +17,6 @@ test-output/
 *.jks
 # نسخة Capacitor القديمة: ملفات woff2 تنزل وقت البناء (تنحذف يوم التبديل). ملفات OTF الرسمية في native/fonts/thmanyah
 fonts/thmanyah-*
+
+# graphify (rebuilt locally with: graphify update .)
+graphify-out/
