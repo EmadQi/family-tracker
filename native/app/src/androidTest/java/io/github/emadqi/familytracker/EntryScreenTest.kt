@@ -58,6 +58,11 @@ class EntryScreenTest {
     private fun open() { scenario = ActivityScenario.launch(MainActivity::class.java); ui.waitUntilAtLeastOneExists(hasText("سجل العائلة"), 15_000) }
     private fun tag(t: String): SemanticsNodeInteraction = ui.onNodeWithTag(t, useUnmergedTree = false).performScrollTo()
     private fun text(t: String): SemanticsNodeInteraction = ui.onNodeWithText(t).performScrollTo()
+    /** القائمة اللي تطلع من تحت: نفتحها من صف الحقل، ونختار الأزرار، وبعدها «تم». */
+    private fun openSheet(id: String) { tag("field-$id-row").performClick(); ui.waitUntilAtLeastOneExists(hasTestTag("field-$id-done"), 5_000) }
+    private fun opt(id: String, o: String): SemanticsNodeInteraction = ui.onNodeWithTag("field-$id-opt-$o")
+    private fun closeSheet(id: String) { ui.onNodeWithTag("field-$id-done").performClick(); ui.waitUntilDoesNotExist(hasTestTag("field-$id-done"), 5_000) }
+    private fun choose(id: String, o: String) { openSheet(id); opt(id, o).performClick(); closeSheet(id) }
 
     /** نقرأ القاعدة من القرص بعد ما يخلص الحفظ (الحفظ يمشي في الخلفية). */
     private fun disk(check: (io.github.emadqi.familytracker.data.FamilyData) -> Boolean): io.github.emadqi.familytracker.data.FamilyData {
@@ -89,18 +94,24 @@ class EntryScreenTest {
         val me = disk { it.members.size == 1 }.members.single().id
 
         // اختيار متعدد، والضغطة الثانية تلغي
-        text("📚 قراءة").performClick(); text("🎨 رسم").performClick()
+        openSheet("hobbies")
+        opt("hobbies", "📚 قراءة").performClick(); opt("hobbies", "🎨 رسم").performClick()
         disk { value(it, me, "hobbies").toString() == """["📚 قراءة","🎨 رسم"]""" }
-        text("🎨 رسم").performClick()
+        opt("hobbies", "🎨 رسم").performClick()
         disk { value(it, me, "hobbies").toString() == """["📚 قراءة"]""" }
+        closeSheet("hobbies")
+        // الصف يبيّن اللي انختار بدون ما تنفتح القائمة
+        assertTrue(ui.onAllNodes(hasTestTag("field-hobbies-chosen"), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
 
         // اختيار واحد، والضغطة الثانية تمسح
-        text("دراسة").performClick()
+        choose("dayType", "🎒 دراسة")
         disk { value(it, me, "dayType").toString() == "\"🎒 دراسة\"" }
-        text("إجازة").performClick()
+        choose("dayType", "🏖️ إجازة")
         disk { value(it, me, "dayType").toString() == "\"🏖️ إجازة\"" }
-        text("إجازة").assertIsSelected().performClick()
+        openSheet("dayType")
+        opt("dayType", "🏖️ إجازة").assertIsSelected().performClick()
         disk { value(it, me, "dayType") == null }
+        closeSheet("dayType")
 
         // نعم / لا
         tag("field-absent-switch").assertIsOff().performClick()
@@ -128,11 +139,11 @@ class EntryScreenTest {
         ui.onNodeWithText("مدة النوم: 8 ساعات").assertExists()
 
         // يوم مرض: الأعراض علامة مرض
-        text("رشح").performClick()
+        choose("symptoms", "🤧 رشح")
         ui.waitUntilAtLeastOneExists(hasTestTag("sick-note"), 10_000)
 
         // يوم العائلة: فعالية، غياب، ملاحظة، حرارة الجو
-        text("مطعم").performClick()
+        choose("familyEvent", "🍽️ مطعم")
         disk { value(it, FAMILY, "familyEvent").toString() == """["🍽️ مطعم"]""" }
         tag("field-eventNote-input").performTextInput("عشاء عند الجدة")
         tag("field-airTemp-input").performClick() // الطلعة من حقل الملاحظة تحفظه
@@ -149,12 +160,14 @@ class EntryScreenTest {
         disk { value(it, FAMILY, "airTemp").toString() == "42" }
 
         // خيار جديد: ينضاف للقائمة ويتحدد
-        tag("field-hobbies-add").performClick()
+        openSheet("hobbies")
+        ui.onNodeWithTag("field-hobbies-add").performClick()
         ui.onNodeWithTag("name-input").performTextInput("🧗 تسلق")
         ui.onNodeWithTag("name-ok").performClick()
         val d = disk { value(it, me, "hobbies").toString() == """["📚 قراءة","🧗 تسلق"]""" }
         assertTrue(d.items.first { it.id == "hobbies" }.options.contains("🧗 تسلق"))
-        text("🧗 تسلق").assertIsSelected()
+        opt("hobbies", "🧗 تسلق").assertIsSelected()
+        closeSheet("hobbies")
 
         // آخر السجلات فيها اليوم
         ui.onNodeWithTag("recent").performScrollTo()
@@ -170,10 +183,10 @@ class EntryScreenTest {
         tag("day-prev").performClick()
         ui.waitUntilAtLeastOneExists(hasTestTag("day-today"), 5_000)
         tag("day-next").assertIsEnabled()
-        text("⚽ كرة قدم").performClick()
+        choose("hobbies", "⚽ كرة قدم")
         disk { value(it, me, "hobbies", yesterday).toString() == """["⚽ كرة قدم"]""" }
         tag("day-today").performClick()
-        text("⚽ كرة قدم").assertIsNotSelected()
+        assertTrue(ui.onAllNodes(hasTestTag("field-hobbies-chosen"), useUnmergedTree = true).fetchSemanticsNodes().isEmpty())
         assertEquals("اليوم ما تغيّر", null, value(disk { true }, me, "hobbies"))
         // من آخر السجلات نرجع لأمس
         ui.onNodeWithTag("recent").performScrollTo()
@@ -205,7 +218,7 @@ class EntryScreenTest {
         ui.onNode(chip).performScrollTo().performClick()
         ui.waitUntilAtLeastOneExists(hasText("آخر السجلات لـ يوسف الصغير"), 10_000)
         disk { it.currentMemberId == yousef }
-        text("🏃 مشي وجري").performClick()
+        choose("hobbies", "🏃 مشي وجري")
         disk { value(it, yousef, "hobbies") != null }
 
         // الحذف بعد التأكيد يمسح سجلاته
@@ -224,7 +237,7 @@ class EntryScreenTest {
         if (android.os.Build.VERSION.SDK_INT < 29) return
         open()
         addFirst("ليان")
-        text("📚 قراءة").performClick()
+        choose("hobbies", "📚 قراءة")
         val d = disk { it.entries.size == 1 }
         ui.onNodeWithTag("tab-share").performClick()
         val name = "family-tracker-$today.json"
@@ -266,7 +279,7 @@ class EntryScreenTest {
         if (android.os.Build.VERSION.SDK_INT < 29) return
         open()
         addFirst("ليان")
-        text("📚 قراءة").performClick()
+        choose("hobbies", "📚 قراءة")
         val d = disk { it.entries.size == 1 }
         ui.onNodeWithTag("tab-share").performClick()
         val name = "family-tracker-$today-locked.json"

@@ -1,5 +1,10 @@
 package io.github.emadqi.familytracker.ui
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -99,24 +104,7 @@ fun Field(
             }
             Hint("اترك الكل بدون تحديد إذا حضرت العائلة كاملة")
         }
-        "multi", "select" -> Column(Modifier.fillMaxWidth().testTag(tag), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Label(item)
-            val multi = item.type == "multi"
-            val chosen: List<String> = if (multi) (value as? JsonArray)?.map { (it as JsonPrimitive).content } ?: emptyList()
-            else listOfNotNull((value as? JsonPrimitive)?.content)
-            // خيار محفوظ وما عاد في القائمة (من ملف قديم) يبقى ظاهر عشان ما يضيع
-            val shown = item.options + chosen.filter { it !in item.options }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                shown.forEach { o ->
-                    FilterChip(shape = chipShape(), colors = chipColors(), selected = o in chosen,
-                        // الضغطة الثانية على نفس الخيار تلغيه. الحساب داخل الحفظ من آخر قيمة محفوظة.
-                        onClick = { onToggle(o) },
-                        label = { if (item.id == "hobbies") HobbyLabel(o) else Text(plain(o)) },
-                    )
-                }
-                FilterChip(shape = chipShape(), colors = chipColors(), selected = false, onClick = onAddOption, label = { Text("＋ إضافة") }, modifier = Modifier.testTag("$tag-add"))
-            }
-        }
+        "multi", "select" -> ChoiceRow(item, value, onAddOption, onToggle)
         else -> Column(Modifier.fillMaxWidth().testTag(tag), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Label(item)
             TypedText(
@@ -125,6 +113,54 @@ fun Field(
                 onSave = { t -> onChange(t.trim().takeIf { it.isNotEmpty() }?.let { JsonPrimitive(it) }) },
                 modifier = Modifier.fillMaxWidth().testTag("$tag-input"),
             )
+        }
+    }
+}
+
+/**
+ * خيار واحد أو أكثر: صف فيه الاسم والقيمة المختارة وسهم. الضغط يفتح قائمة من تحت فيها كل الأزرار وزر «تم».
+ * الوسوم: `field-<id>-row` للصف، و`field-<id>-opt-<الخيار>` لكل زر، و`field-<id>-done` للإغلاق.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ChoiceRow(item: Item, value: JsonElement?, onAddOption: () -> Unit, onToggle: (String) -> Unit) {
+    val tag = "field-${item.id}"
+    val multi = item.type == "multi"
+    val chosen: List<String> = if (multi) (value as? JsonArray)?.map { (it as JsonPrimitive).content } ?: emptyList()
+    else listOfNotNull((value as? JsonPrimitive)?.content)
+    // خيار محفوظ وما عاد في القائمة (من ملف قديم) يبقى ظاهر عشان ما يضيع
+    val shown = item.options + chosen.filter { it !in item.options }
+    var open by rememberSaveable(item.id) { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().clickable { open = true }.padding(vertical = 4.dp).testTag("$tag-row"),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Label(item)
+        Spacer(Modifier.weight(1f))
+        if (chosen.isEmpty()) Text("اختر", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        else if (item.id == "hobbies") {
+            chosen.take(3).forEach { o -> HobbyLabel(o, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("$tag-chosen")) }
+            if (chosen.size > 3) Text("+${chosen.size - 3}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        } else Text(chosen.joinToString("، ") { plain(it) }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).testTag("$tag-chosen"))
+        androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(io.github.emadqi.familytracker.R.drawable.ic_chevron_left), contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    if (open) {
+        ModalBottomSheet(onDismissRequest = { open = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Label(item)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    shown.forEach { o ->
+                        FilterChip(shape = chipShape(), colors = chipColors(), selected = o in chosen,
+                            // الضغطة الثانية على نفس الخيار تلغيه. الحساب داخل الحفظ من آخر قيمة محفوظة.
+                            onClick = { onToggle(o) },
+                            label = { if (item.id == "hobbies") HobbyLabel(o) else Text(plain(o)) },
+                            modifier = Modifier.testTag("$tag-opt-$o"),
+                        )
+                    }
+                    FilterChip(shape = chipShape(), colors = chipColors(), selected = false, onClick = onAddOption, label = { Text("＋ إضافة") }, modifier = Modifier.testTag("$tag-add"))
+                }
+                androidx.compose.material3.Button(onClick = { open = false }, modifier = Modifier.testTag("$tag-done")) { Text("تم") }
+            }
         }
     }
 }
