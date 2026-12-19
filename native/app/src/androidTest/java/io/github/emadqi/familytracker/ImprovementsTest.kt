@@ -108,4 +108,16 @@ class ImprovementsTest {
         ui.waitUntil(5_000) { prefs.getInt("font_scale", 0) == 100 }
         assertFalse(prefs.getInt("font_scale", 0) == 130)
     }
+
+    @Test fun settingsGroupTitlesAndSleepPreset() {
+        val me = seed(); open()
+        ui.onNodeWithTag("tab-settings").performClick()
+        listOf("العائلة", "التذكير", "المظهر").forEach { ui.onNodeWithTag("group-$it").performScrollTo().assertExists() }
+        ui.onNodeWithTag("tab-entry").performClick()
+        ui.onNodeWithTag("field-sleep-preset-23").performScrollTo().performClick()
+        val store = Family.store(TestFiles.app)
+        ui.waitUntil(10_000) {
+            store.state.value.data?.entries?.any { it.memberId == me && it.itemId == "sleep" && it.value.toString() == """{"from":"23:00","to":"07:00"}""" } == true
+        }
+    }
 }

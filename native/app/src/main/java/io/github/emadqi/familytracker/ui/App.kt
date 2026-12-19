@@ -278,6 +278,7 @@ fun FamilyApp(store: FamilyStore, space: String = Family.MINE, theme: String = "
                     Tab.Settings -> SettingsScreen(
                         d, enabled = enabled, version = version,
                         extra = {
+                            GroupTitle("التذكير")
                             ReminderCard(
                                 reminders,
                                 onTurn = { on ->
@@ -295,6 +296,7 @@ fun FamilyApp(store: FamilyStore, space: String = Family.MINE, theme: String = "
                                 },
                                 onEnable = { enableNotifications() },
                             )
+                            GroupTitle("البيانات التجريبية")
                             DemoCard(
                                 space = space, hasDemo = demoExists,
                                 onLoad = {
@@ -309,9 +311,11 @@ fun FamilyApp(store: FamilyStore, space: String = Family.MINE, theme: String = "
                                 onLeave = { Family.setSpace(context, Family.MINE) },
                                 onDelete = { Family.deleteDemo(context) },
                             )
+                            GroupTitle("المظهر")
                             ThemeCard(theme) { Family.setTheme(context, it) }
                             FontScaleCard(fontScale) { Family.setFontScale(context, it) }
                             LookCard(look) { Family.setLook(context, it) }
+                            GroupTitle("الملاحظات")
                             FeedbackCard { if (!openFeedback(context, version)) say("تعذّر فتح النموذج") }
                         },
                         onAdd = { name -> save { store.addMember(name).also { if (it) scope.launch { snack.showSnackbar("تمت إضافة ${name.trim()} ✓") } } } },

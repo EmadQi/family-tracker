@@ -47,6 +47,7 @@ fun SettingsScreen(
     var newName by remember { mutableStateOf("") }
     val focus = LocalFocusManager.current
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        GroupTitle("العائلة")
         FamilyCard(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text("أفراد العائلة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
@@ -84,6 +85,12 @@ fun SettingsScreen(
         )
     }
 }
+
+/** عنوان مجموعة في الإعدادات (العائلة، التذكير، المظهر…). */
+@Composable
+fun GroupTitle(text: String) =
+    Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(top = 8.dp, start = 4.dp).testTag("group-$text"))
 
 /** اسم الفرد: يُحفظ لما يطلع من الحقل أو يضغط «تم» (مو مع كل حرف). */
 @Composable

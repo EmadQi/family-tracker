@@ -187,6 +187,15 @@ private fun TimeRangeField(item: Item, value: JsonObject?, onChange: (JsonElemen
             onClick = { onChange(range("22:00", "06:00")) },
             modifier = Modifier.testTag("field-${item.id}-start"),
         ) { Text("تحديد وقت ${item.name}") }
+        // أوقات شائعة: ضغطة وحدة تحدد النوم والاستيقاظ
+        Hint("أو اختر وقتًا شائعًا:")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            COMMON_RANGES.forEach { (a, b) ->
+                FilterChip(shape = chipShape(), colors = chipColors(), selected = false, onClick = { onChange(range(a, b)) },
+                    label = { Text("${clockWord(a)} إلى ${clockWord(b)}") },
+                    modifier = Modifier.testTag("field-${item.id}-preset-${a.take(2)}"))
+            }
+        }
         return
     }
     var editing by remember { mutableStateOf<String?>(null) } // "from" أو "to"
@@ -214,6 +223,14 @@ private fun TimeRangeField(item: Item, value: JsonObject?, onChange: (JsonElemen
             dismissButton = { TextButton(onClick = { editing = null }) { Text("إلغاء") } },
         )
     }
+}
+
+private val COMMON_RANGES = listOf("21:00" to "05:00", "22:00" to "06:00", "23:00" to "07:00", "00:00" to "08:00")
+
+private fun clockWord(t: String): String {
+    val h = t.take(2).toInt()
+    val h12 = if (h % 12 == 0) 12 else h % 12
+    return "$h12 ${if (h in 5..11) "ص" else if (h == 0) "ص" else "م"}"
 }
 
 private fun range(from: String, to: String) = buildJsonObject { put("from", from); put("to", to) }
