@@ -194,8 +194,6 @@ private fun Results(d: FamilyData, c: Computed, cu: SumUi, onUi: (SumUi.() -> Su
 @OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
 @Composable
 private fun Controls(d: FamilyData, u: SumUi, onUi: (SumUi) -> Unit, today: LocalDate) {
-    var more by remember { mutableStateOf(u.mode == Mode.CUSTOM) }
-    var picking by remember { mutableStateOf<String?>(null) } // "from" أو "to"
     PlainCard("sum-controls") {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(Mode.MONTH to "شهري", Mode.YEAR to "سنوي", Mode.ALL to "كل الفترة").forEach { (m, t) ->
@@ -219,40 +217,6 @@ private fun Controls(d: FamilyData, u: SumUi, onUi: (SumUi) -> Unit, today: Loca
                     leadingIcon = { Box(Modifier.size(10.dp).clip(CircleShape).background(colorOf(d, m.id))) }, modifier = Modifier.testTag("sum-member-${m.id}"))
             }
         }
-        TextButton(onClick = { more = !more }, modifier = Modifier.testTag("sum-more")) { Text(if (more) "إخفاء الخيارات الإضافية" else "خيارات إضافية: فترة مخصصة") }
-        if (more) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedButton(onClick = { picking = "from" }, modifier = Modifier.testTag("sum-from")) { Text("من ${showDate(u.from)}") }
-                OutlinedButton(onClick = { picking = "to" }, modifier = Modifier.testTag("sum-to")) { Text("إلى ${showDate(u.to)}") }
-            }
-            if (u.mode != Mode.CUSTOM) TextButton(onClick = { onUi(u.copy(mode = Mode.CUSTOM)) }, modifier = Modifier.testTag("sum-custom")) { Text("عرض هذه الفترة") }
-            if (u.view == SumView.Illness) {
-                Hint("دمج حالات المرض إذا كان بينها أيام بدون مرض:")
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(0, 1, 2, 3, 5, 7).forEach { g ->
-                        FilterChip(shape = chipShape(), colors = chipColors(), selected = u.gap == g, onClick = { onUi(u.copy(gap = g)) }, label = { Text(if (g == 0) "متتالية فقط" else "حتى ${daysWord(g)}") },
-                            modifier = Modifier.testTag("sum-gap-$g"))
-                    }
-                }
-            }
-        }
-    }
-    picking?.let { which ->
-        val zone = ZoneOffset.UTC
-        val st = rememberDatePickerState(initialSelectedDateMillis = LocalDate.parse(if (which == "from") u.from else u.to).atStartOfDay(zone).toInstant().toEpochMilli())
-        DatePickerDialog(
-            onDismissRequest = { picking = null },
-            confirmButton = {
-                TextButton(onClick = {
-                    st.selectedDateMillis?.let {
-                        val day = Instant.ofEpochMilli(it).atZone(zone).toLocalDate().toString()
-                        onUi(if (which == "from") u.copy(from = day, mode = Mode.CUSTOM) else u.copy(to = day, mode = Mode.CUSTOM))
-                    }
-                    picking = null
-                }) { Text("تم") }
-            },
-            dismissButton = { TextButton(onClick = { picking = null }) { Text("إلغاء") } },
-        ) { DatePicker(st) }
     }
 }
 
