@@ -67,7 +67,7 @@ import kotlin.math.roundToInt
  * الأرقام كلها من data/Summaries.kt (و SummariesTest يقارنها بالقديمة)، وهنا العرض بس.
  * الشكل مؤقت لين مرحلة التصميم.
  */
-enum class SumView(val label: String) { Illness("🤒 المرض"), Fun("🎉 الفعاليات والهوايات") }
+enum class SumView(val label: String) { Illness("المرض"), Fun("الفعاليات والهوايات") }
 
 /** اختيارات الملخص: تبقى لو تنقّل المستخدم بين التبويبات. member = null يعني كل الأفراد. */
 data class SumUi(
@@ -154,7 +154,7 @@ fun SummaryScreen(d: FamilyData, u: SumUi, onUi: (SumUi) -> Unit, onOpenDay: (da
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.testTag("summary")) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             SumView.entries.forEach { v ->
-                FilterChip(selected = u.view == v, onClick = { onUi(u.copy(view = v)) }, label = { Text(v.label) },
+                FilterChip(shape = chipShape(), colors = chipColors(), selected = u.view == v, onClick = { onUi(u.copy(view = v)) }, label = { Text(v.label) },
                     modifier = Modifier.testTag("sum-view-${v.name.lowercase()}"))
             }
         }
@@ -191,7 +191,7 @@ private fun Controls(d: FamilyData, u: SumUi, onUi: (SumUi) -> Unit, today: Loca
     PlainCard("sum-controls") {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf(Mode.MONTH to "شهري", Mode.YEAR to "سنوي", Mode.ALL to "كل الفترة").forEach { (m, t) ->
-                FilterChip(selected = u.mode == m, onClick = { onUi(u.copy(mode = m)) }, label = { Text(t) }, modifier = Modifier.testTag("sum-mode-${m.name.lowercase()}"))
+                FilterChip(shape = chipShape(), colors = chipColors(), selected = u.mode == m, onClick = { onUi(u.copy(mode = m)) }, label = { Text(t) }, modifier = Modifier.testTag("sum-mode-${m.name.lowercase()}"))
             }
         }
         val cur = today.toString().take(7)
@@ -205,9 +205,9 @@ private fun Controls(d: FamilyData, u: SumUi, onUi: (SumUi) -> Unit, today: Loca
                 modifier = Modifier.testTag("sum-next")) { Text(if (u.mode == Mode.MONTH) "الشهر التالي" else "السنة التالية") }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilterChip(selected = u.member == null, onClick = { onUi(u.copy(member = null)) }, label = { Text("كل الأفراد") }, modifier = Modifier.testTag("sum-member-all"))
+            FilterChip(shape = chipShape(), colors = chipColors(), selected = u.member == null, onClick = { onUi(u.copy(member = null)) }, label = { Text("كل الأفراد") }, modifier = Modifier.testTag("sum-member-all"))
             d.members.forEach { m ->
-                FilterChip(selected = u.member == m.id, onClick = { onUi(u.copy(member = m.id)) }, label = { Text(m.name) },
+                FilterChip(shape = chipShape(), colors = chipColors(), selected = u.member == m.id, onClick = { onUi(u.copy(member = m.id)) }, label = { Text(m.name) },
                     leadingIcon = { Box(Modifier.size(10.dp).clip(CircleShape).background(colorOf(d, m.id))) }, modifier = Modifier.testTag("sum-member-${m.id}"))
             }
         }
@@ -222,7 +222,7 @@ private fun Controls(d: FamilyData, u: SumUi, onUi: (SumUi) -> Unit, today: Loca
                 Hint("دمج حالات المرض إذا كان بينها أيام بدون مرض:")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(0, 1, 2, 3, 5, 7).forEach { g ->
-                        FilterChip(selected = u.gap == g, onClick = { onUi(u.copy(gap = g)) }, label = { Text(if (g == 0) "متتالية فقط" else "حتى ${daysWord(g)}") },
+                        FilterChip(shape = chipShape(), colors = chipColors(), selected = u.gap == g, onClick = { onUi(u.copy(gap = g)) }, label = { Text(if (g == 0) "متتالية فقط" else "حتى ${daysWord(g)}") },
                             modifier = Modifier.testTag("sum-gap-$g"))
                     }
                 }
@@ -254,7 +254,7 @@ private fun Kpis(vararg k: Triple<String, String, String?>) {
     k.toList().chunked(2).forEach { row ->
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             row.forEach { (big, label, small) ->
-                Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), modifier = Modifier.weight(1f).testTag("kpi")) {
+                FamilyCard(modifier = Modifier.weight(1f).testTag("kpi")) {
                     Column(Modifier.padding(12.dp)) {
                         Text(big, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(label, style = MaterialTheme.typography.bodyMedium)
@@ -275,12 +275,12 @@ private fun SumCard(title: String, tag: String, content: @Composable () -> Unit)
 
 /** أعمدة أفقية: الاسم والشريط والرقم. */
 @Composable
-private fun Bars(top: List<Analytics.Count>, limit: Int, color: Color = MaterialTheme.colorScheme.primary, onClick: ((String) -> Unit)? = null, label: (String) -> String = { it }) {
+private fun Bars(top: List<Analytics.Count>, limit: Int, color: Color = MaterialTheme.colorScheme.primary, onClick: ((String) -> Unit)? = null, keepEmoji: Boolean = false, label: (String) -> String = { it }) {
     val t = top.take(limit); val max = t.firstOrNull()?.n?.coerceAtLeast(1) ?: 1
     t.forEach { x ->
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable { onClick(x.value) } else Modifier)) {
-            Text(label(x.value), modifier = Modifier.width(120.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (keepEmoji) label(x.value) else plain(label(x.value)), modifier = Modifier.width(120.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
                 Box(Modifier.fillMaxWidth(x.n.toFloat() / max).fillMaxHeight().clip(RoundedCornerShape(5.dp)).background(color))
             }
@@ -347,7 +347,7 @@ private fun IllnessSummary(d: FamilyData, u: SumUi, onUi: (SumUi.() -> SumUi) ->
         Triple("${s.periods.size}", "حالات مرض", if (s.periods.isNotEmpty()) "أطولها ${daysWord(s.longest)}" else null),
         k4,
     )
-    Hint("🤒 يوم المرض = يوم سُجّل فيه للفرد أي عنصر عليه «علامة مرض»: ${s.indicators.joinToString("، ") { it.name }.ifEmpty { "لا يوجد" }}. الأدوية والفيتامينات لا تُحتسب.")
+    Hint("يوم المرض = يوم سُجّل فيه للفرد أي عنصر عليه «علامة مرض»: ${s.indicators.joinToString("، ") { it.name }.ifEmpty { "لا يوجد" }}. الأدوية والفيتامينات لا تُحتسب.")
 
     SumCard("أيام المرض شهريًا", "sum-ill-trend") {
         if (u.mode == Mode.MONTH) Hint("آخر 12 شهرًا. اضغط أي شهر لفتحه.")
@@ -443,7 +443,7 @@ private fun FunSummary(d: FamilyData, u: SumUi, onUi: (SumUi.() -> SumUi) -> Uni
         (if (u.allEvents) f.events else f.events.take(limit)).forEach { e ->
             Column(Modifier.fillMaxWidth().clickable { onOpenDay(e.date, null) }.padding(vertical = 4.dp).testTag("sum-event-row")) {
                 Text(showDay(e.date), fontWeight = FontWeight.Bold)
-                Text((e.values + e.absent.map { "🚫 ${names[it] ?: ""}" }).joinToString(" · "))
+                Text((e.values.map { plain(it) } + e.absent.map { "غائب: ${names[it] ?: ""}" }).joinToString(" · "))
                 e.note?.let { Hint(it) }
             }
         }
@@ -466,7 +466,7 @@ private fun FunSummary(d: FamilyData, u: SumUi, onUi: (SumUi.() -> SumUi) -> Uni
     }
     SumCard("أكثر الهوايات${if (single) " — ${scope[0].name}" else " في العائلة"}", "sum-fun-hobbies") {
         val h = f.hobbies
-        if (h == null) Hint("لا توجد هوايات مسجّلة في هذه الفترة.") else Bars(h.top, 13, funColor)
+        if (h == null) Hint("لا توجد هوايات مسجّلة في هذه الفترة.") else Bars(h.top, 13, funColor, keepEmoji = true)
     }
 }
 
@@ -475,11 +475,11 @@ private fun FunSummary(d: FamilyData, u: SumUi, onUi: (SumUi.() -> SumUi) -> Uni
 private fun Activities(d: FamilyData, u: SumUi, acts: List<Summaries.SectionCells>, onUi: (SumUi.() -> SumUi) -> Unit) {
     val names = d.members.associate { it.id to it.name }
     acts.forEach { sec ->
-        SumCard(sec.section.name + if (sec.section.scope == "family") "  · 🏠 مشترك للعائلة" else "", "sum-act-${sec.section.id}") {
+        SumCard(plain(sec.section.name) + if (sec.section.scope == "family") " · مشترك للعائلة" else "", "sum-act-${sec.section.id}") {
             sec.cells.forEachIndexed { i, cell ->
                 if (i > 0) androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.testTag("sum-cell-${cell.item.id}")) {
-                    Text(cell.item.name + if (cell.item.sickIndicator) "  · 🤒 علامة مرض" else "", fontWeight = FontWeight.Bold)
+                    Text(plain(cell.item.name) + if (cell.item.sickIndicator) " · علامة مرض" else "", fontWeight = FontWeight.Bold)
                     val s = cell.stats
                     if (s == null) Hint("لا توجد قيم مسجّلة في هذه الفترة.")
                     else when (cell.item.type) {

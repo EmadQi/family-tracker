@@ -47,9 +47,9 @@ fun SettingsScreen(
     var newName by remember { mutableStateOf("") }
     val focus = LocalFocusManager.current
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), modifier = Modifier.fillMaxWidth()) {
+        FamilyCard(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("👨‍👩‍👧‍👦 أفراد العائلة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text("أفراد العائلة", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 if (d.members.isEmpty()) Hint("لا يوجد أفراد بعد.")
                 d.members.forEachIndexed { i, m ->
                     androidx.compose.runtime.key(m.id) {

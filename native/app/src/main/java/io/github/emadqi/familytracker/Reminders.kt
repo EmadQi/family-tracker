@@ -147,7 +147,7 @@ object Reminders {
             .setSmallIcon(R.drawable.ic_notify)
             .setColor(c.getColor(R.color.ic_launcher_background))
             .setContentTitle("سجل العائلة")
-            .setContentText("📝 حان وقت تسجيل يوم العائلة")
+            .setContentText("حان وقت تسجيل يوم العائلة")
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             // النص عام وما فيه شي من بيانات العائلة، فيظهر كامل على شاشة القفل

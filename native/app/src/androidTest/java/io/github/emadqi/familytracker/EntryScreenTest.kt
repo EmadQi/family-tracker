@@ -95,11 +95,11 @@ class EntryScreenTest {
         disk { value(it, me, "hobbies").toString() == """["📚 قراءة"]""" }
 
         // اختيار واحد، والضغطة الثانية تمسح
-        text("🎒 دراسة").performClick()
+        text("دراسة").performClick()
         disk { value(it, me, "dayType").toString() == "\"🎒 دراسة\"" }
-        text("🏖️ إجازة").performClick()
+        text("إجازة").performClick()
         disk { value(it, me, "dayType").toString() == "\"🏖️ إجازة\"" }
-        text("🏖️ إجازة").assertIsSelected().performClick()
+        text("إجازة").assertIsSelected().performClick()
         disk { value(it, me, "dayType") == null }
 
         // نعم / لا
@@ -128,11 +128,11 @@ class EntryScreenTest {
         ui.onNodeWithText("مدة النوم: 8 ساعات").assertExists()
 
         // يوم مرض: الأعراض علامة مرض
-        text("🤧 رشح").performClick()
+        text("رشح").performClick()
         ui.waitUntilAtLeastOneExists(hasTestTag("sick-note"), 10_000)
 
         // يوم العائلة: فعالية، غياب، ملاحظة، حرارة الجو
-        text("🍽️ مطعم").performClick()
+        text("مطعم").performClick()
         disk { value(it, FAMILY, "familyEvent").toString() == """["🍽️ مطعم"]""" }
         tag("field-eventNote-input").performTextInput("عشاء عند الجدة")
         tag("field-airTemp-input").performClick() // الطلعة من حقل الملاحظة تحفظه

@@ -41,9 +41,9 @@ fun ShareScreen(d: FamilyData, enabled: Boolean, undo: @Composable () -> Unit = 
     var again by remember { mutableStateOf("") }
     val passOk = pass.isEmpty() || pass == again
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), modifier = Modifier.fillMaxWidth().testTag("export-card")) {
+        FamilyCard(modifier = Modifier.fillMaxWidth().testTag("export-card")) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("📤 تصدير نسخة احتياطية", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text("تصدير نسخة احتياطية", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Hint("ملف فيه بياناتك تحفظه عندك. تقدر تستورده في أي وقت، أو تنقله لجوال جديد. يوم العائلة ينصدّر دائمًا.")
                 d.members.forEachIndexed { i, m ->
                     Row(
@@ -57,7 +57,7 @@ fun ShareScreen(d: FamilyData, enabled: Boolean, undo: @Composable () -> Unit = 
                 }
                 OutlinedTextField(
                     value = pass, onValueChange = { pass = it.take(200) }, singleLine = true,
-                    label = { Text("🔒 كلمة سر للملف (اختياري)") }, placeholder = { Text("اتركها فارغة لملف بدون كلمة سر") },
+                    label = { Text("كلمة سر للملف (اختياري)") }, placeholder = { Text("اتركها فارغة لملف بدون كلمة سر") },
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
                     modifier = Modifier.fillMaxWidth().testTag("export-pass"),
@@ -74,7 +74,7 @@ fun ShareScreen(d: FamilyData, enabled: Boolean, undo: @Composable () -> Unit = 
                 }
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                     Button(onClick = { onExport(ids, true, pass) }, enabled = enabled && !d.isEmpty && passOk, modifier = Modifier.fillMaxWidth().testTag("export-downloads")) {
-                        Text("⬇️ حفظ في التنزيلات")
+                        Text("حفظ في التنزيلات")
                     }
                 }
                 OutlinedButton(onClick = { onExport(ids, false, pass) }, enabled = enabled && !d.isEmpty && passOk, modifier = Modifier.fillMaxWidth().testTag("export-share")) {
@@ -82,9 +82,9 @@ fun ShareScreen(d: FamilyData, enabled: Boolean, undo: @Composable () -> Unit = 
                 }
             }
         }
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), modifier = Modifier.fillMaxWidth()) {
+        FamilyCard(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("📥 استيراد ملف", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text("استيراد ملف", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Hint("اختر ملف بيانات من سجل العائلة (مع كلمة سر أو بدونها). قبل الحفظ نعرض لك ما في الملف.")
                 Button(onClick = onImport, enabled = enabled, modifier = Modifier.testTag("import")) { Text("اختيار ملف") }
             }

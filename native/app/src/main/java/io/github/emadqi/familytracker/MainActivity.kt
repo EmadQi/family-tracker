@@ -22,8 +22,9 @@ class MainActivity : ComponentActivity() {
         setContent {
             val space by Family.space.collectAsState()
             val theme by Family.theme.collectAsState()
+            val look by Family.look.collectAsState()
             // كل مساحة لها شاشتها: لما تتبدّل المساحة تبدأ الشاشة من جديد ببياناتها
-            key(space) { FamilyApp(Family.store(this, space), space, theme) }
+            key(space) { FamilyApp(Family.store(this, space), space, theme, look) }
         }
     }
 

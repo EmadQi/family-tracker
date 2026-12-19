@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import io.github.emadqi.familytracker.R
 import io.github.emadqi.familytracker.data.Analytics
 import io.github.emadqi.familytracker.data.FAMILY
 import io.github.emadqi.familytracker.data.FamilyData
@@ -82,7 +83,7 @@ fun EntryScreen(d: FamilyData, date: String, onDate: (String) -> Unit, enabled: 
         // التنقل بين الأيام (في RTL: السابق يمين والتالي يسار)
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = { onDate(LocalDate.parse(date).minusDays(1).toString()) },
-                modifier = Modifier.testTag("day-prev").semantics { contentDescription = "اليوم السابق" }) { Text("▶", style = MaterialTheme.typography.titleLarge) }
+                modifier = Modifier.testTag("day-prev").semantics { contentDescription = "اليوم السابق" }) { androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_chevron_right), contentDescription = null) }
             Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
                 TextButton(onClick = { picking = true }, modifier = Modifier.testTag("day-pick")) {
                     Text(showLong(date), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, modifier = Modifier.testTag("day-title"))
@@ -90,19 +91,19 @@ fun EntryScreen(d: FamilyData, date: String, onDate: (String) -> Unit, enabled: 
                 if (date < today) TextButton(onClick = { onDate(today) }, modifier = Modifier.testTag("day-today")) { Text("العودة لليوم") }
             }
             IconButton(onClick = { onDate(LocalDate.parse(date).plusDays(1).toString()) }, enabled = date < today,
-                modifier = Modifier.testTag("day-next").semantics { contentDescription = "اليوم التالي" }) { Text("◀", style = MaterialTheme.typography.titleLarge) }
+                modifier = Modifier.testTag("day-next").semantics { contentDescription = "اليوم التالي" }) { androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_chevron_left), contentDescription = null) }
         }
 
-        Part("🏠", "يوم العائلة", "مشترك، يُسجَّل مرة واحدة لكل العائلة")
+        Part("يوم العائلة", "مشترك، يُسجَّل مرة واحدة لكل العائلة")
         d.sections.filter { it.scope == "family" }.forEach { s -> SectionCard(d, s, FAMILY, date, enabled, act) { adding = FAMILY to it } }
 
-        Part("👤", "يوم كل فرد", "اختر الفرد ثم سجّل يومه")
+        Part("يوم كل فرد", "اختر الفرد ثم سجّل يومه")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("members-strip")) {
-            d.members.forEach { x -> FilterChip(selected = x.id == m.id, onClick = { act.pickMember(x.id) }, label = { Text(x.name) }) }
-            FilterChip(selected = false, onClick = act.gotoSettings, label = { Text("+ فرد") })
+            d.members.forEach { x -> FilterChip(shape = chipShape(), colors = chipColors(), selected = x.id == m.id, onClick = { act.pickMember(x.id) }, label = { Text(x.name) }) }
+            FilterChip(shape = chipShape(), colors = chipColors(), selected = false, onClick = act.gotoSettings, label = { Text("+ فرد") })
         }
-        if (Analytics.isSick(d, m.id, date)) Text("🤒 هذا اليوم محسوب يوم مرض لـ ${m.name}", color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("sick-note"))
-        if (d.members.size == 1) Hint("💡 أضف بقية أفراد عائلتك من زر «+ فرد» أو من الإعدادات.")
+        if (Analytics.isSick(d, m.id, date)) Text("هذا اليوم محسوب يوم مرض لـ ${m.name}", color = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("sick-note"))
+        if (d.members.size == 1) Hint("أضف بقية أفراد عائلتك من زر «+ فرد» أو من الإعدادات.")
         d.sections.filter { it.scope != "family" && (it.memberId == null || it.memberId == m.id) }
             .forEach { s -> SectionCard(d, s, m.id, date, enabled, act) { adding = m.id to it } }
         Hint("✓ يُحفظ كل تغيير تلقائيًا", Modifier.padding(top = 4.dp))
@@ -143,9 +144,8 @@ fun EntryScreen(d: FamilyData, date: String, onDate: (String) -> Unit, enabled: 
 }
 
 @Composable
-private fun Part(icon: String, title: String, hint: String) {
+private fun Part(title: String, hint: String) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-        Text(icon, style = MaterialTheme.typography.headlineSmall)
         Column(Modifier.padding(start = 10.dp)) {
             Text(title, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleLarge)
             Hint(hint)
@@ -156,9 +156,9 @@ private fun Part(icon: String, title: String, hint: String) {
 @Composable
 private fun SectionCard(d: FamilyData, s: Section, owner: String, date: String, enabled: Boolean, act: EntryActions, onAdd: (Item) -> Unit) {
     val items = d.items.filter { it.sectionId == s.id && (owner == FAMILY || it.memberId == null || it.memberId == owner) }
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), modifier = Modifier.fillMaxWidth().testTag("section-${s.id}")) {
+    FamilyCard(modifier = Modifier.fillMaxWidth().testTag("section-${s.id}")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(s.name, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+            Text(plain(s.name), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
             if (items.isEmpty()) Hint("لا توجد عناصر بعد.")
             items.forEachIndexed { i, it ->
                 if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -179,16 +179,16 @@ private fun Recent(d: FamilyData, memberId: String, onDate: (String) -> Unit) {
     val items = d.items.associateBy { it.id }
     val byDate = d.entries.filter { it.memberId == memberId && it.itemId in items }.groupBy { it.date }
     val dates = byDate.keys.sortedDescending().take(7)
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), modifier = Modifier.fillMaxWidth().testTag("recent")) {
+    FamilyCard(modifier = Modifier.fillMaxWidth().testTag("recent")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (dates.isEmpty()) { Hint("لا توجد سجلات بعد."); return@Column }
             val sick = Analytics.sickDays(d, memberId)
             dates.forEach { date ->
                 Column {
-                    TextButton(onClick = { onDate(date) }) { Text(showDay(date) + if (date in sick) "  🤒" else "", fontWeight = FontWeight.Bold) }
+                    TextButton(onClick = { onDate(date) }) { Text(showDay(date) + if (date in sick) "  (مرض)" else "", fontWeight = FontWeight.Bold) }
                     byDate.getValue(date).forEach { e ->
                         val it = items.getValue(e.itemId)
-                        Text("• ${it.name}: ${formatValue(it, e.value, d)}", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 12.dp))
+                        Text("• ${plain(it.name)}: ${formatValue(it, e.value, d).let { v -> if (it.id == "hobbies") v else plain(v) }}", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(start = 12.dp))
                     }
                 }
             }
@@ -213,7 +213,7 @@ fun formatValue(it: Item, v: JsonElement, d: FamilyData): String = when (it.type
 private fun FirstMember(enabled: Boolean, onAdd: (String) -> Unit, onTryDemo: () -> Unit) {
     var name by remember { mutableStateOf("") }
     Column(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("👨‍👩‍👧‍👦", style = MaterialTheme.typography.displayMedium)
+        Text("", style = MaterialTheme.typography.displayMedium)
         Text("ابدأ بإضافة نفسك", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("اكتب اسمك للبدء، ثم أضف بقية أفراد عائلتك من الإعدادات، وسجّل فعاليات العائلة وهوايات كل فرد وصحته ونومه.",
             textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -34,7 +34,7 @@ import io.github.emadqi.familytracker.Family
 
 @Composable
 fun PlainCard(tag: String, content: @Composable () -> Unit) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), modifier = Modifier.fillMaxWidth().testTag(tag)) {
+    FamilyCard(modifier = Modifier.fillMaxWidth().testTag(tag)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
     }
 }
@@ -47,7 +47,7 @@ private fun Title(text: String) = Text(text, style = MaterialTheme.typography.ti
 fun DemoBanner(onBack: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.tertiaryContainer, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().testTag("demo-banner")) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("🧪 أنت في العائلة التجريبية، وبياناتك محفوظة بشكل منفصل", color = MaterialTheme.colorScheme.onTertiaryContainer, fontWeight = FontWeight.Bold)
+            Text("أنت في العائلة التجريبية، وبياناتك محفوظة بشكل منفصل", color = MaterialTheme.colorScheme.onTertiaryContainer, fontWeight = FontWeight.Bold)
             Button(onClick = onBack, modifier = Modifier.testTag("demo-leave")) { Text("العودة إلى بياناتي") }
         }
     }
@@ -58,7 +58,7 @@ fun DemoBanner(onBack: () -> Unit) {
 fun DemoCard(space: String, hasDemo: Boolean, onLoad: () -> Unit, onOpen: () -> Unit, onLeave: () -> Unit, onDelete: () -> Unit) {
     var confirm by remember { mutableStateOf(false) }
     PlainCard("demo-card") {
-        Title("🧪 العائلة التجريبية")
+        Title("العائلة التجريبية")
         Hint("عائلة من 5 أفراد فيها سجلات 3 سنوات، لتجربة التطبيق والملخصات. محفوظة بشكل منفصل، ولا تلمس بياناتك.")
         if (space == Family.DEMO) {
             Button(onClick = onLeave, modifier = Modifier.fillMaxWidth().testTag("demo-leave-settings")) { Text("العودة إلى بياناتي") }
@@ -87,7 +87,7 @@ private val THEMES = listOf("auto" to "حسب الجهاز", "light" to "نها�
 @Composable
 fun ThemeCard(theme: String, onTheme: (String) -> Unit) {
     PlainCard("theme-card") {
-        Title("🌓 المظهر")
+        Title("المظهر")
         THEMES.forEach { (key, label) ->
             Row(
                 Modifier.fillMaxWidth().selectable(theme == key, role = Role.RadioButton) { onTheme(key) }.testTag("theme-$key"),
@@ -95,6 +95,22 @@ fun ThemeCard(theme: String, onTheme: (String) -> Unit) {
             ) {
                 RadioButton(selected = theme == key, onClick = null)
                 Text(label, modifier = Modifier.padding(start = 8.dp))
+            }
+        }
+    }
+}
+
+@Composable
+fun LookCard(look: String, onLook: (String) -> Unit) {
+    PlainCard("look-card") {
+        Title("الشكل")
+        Look.entries.forEach { l ->
+            Row(
+                Modifier.fillMaxWidth().selectable(look == l.key, role = Role.RadioButton) { onLook(l.key) }.testTag("look-${l.key}"),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(selected = look == l.key, onClick = null)
+                Text(l.label, modifier = Modifier.padding(start = 8.dp))
             }
         }
     }
@@ -109,7 +125,7 @@ fun feedbackUrl(page: String, version: String): String =
 @Composable
 fun FeedbackCard(onOpen: () -> Unit) {
     PlainCard("feedback-card") {
-        Title("💬 رأيك في سجل العائلة")
+        Title("رأيك في سجل العائلة")
         Hint("لا يُرسل معه أي شيء من بيانات عائلتك، فقط اسم الصفحة ورقم النسخة.")
         OutlinedButton(onClick = onOpen, modifier = Modifier.fillMaxWidth().testTag("feedback")) { Text("راسل المبرمج") }
     }
@@ -124,7 +140,7 @@ fun openFeedback(c: Context, version: String): Boolean = try {
 fun UndoCard(time: String, enabled: Boolean, onRestore: () -> Unit, onDelete: () -> Unit) {
     var ask by remember { mutableStateOf<String?>(null) }
     PlainCard("undo-card") {
-        Title("↩️ نسخة تلقائية")
+        Title("نسخة تلقائية")
         Hint("أخذنا نسخة من بياناتك قبل آخر «استبدال الكل» ($time). تقدر ترجع لها إذا ما كان الاستيراد صحيحًا.")
         Button(onClick = { ask = "restore" }, enabled = enabled, modifier = Modifier.fillMaxWidth().testTag("undo-restore")) { Text("استرجاع بياناتي") }
         OutlinedButton(onClick = { ask = "delete" }, enabled = enabled, modifier = Modifier.fillMaxWidth().testTag("undo-delete")) { Text("حذف النسخة") }
@@ -164,7 +180,7 @@ fun ReminderCard(r: ReminderView, onTurn: (Boolean) -> Unit, onTimes: (List<Stri
     var editing by remember { mutableStateOf<Int?>(null) } // رقم الوقت اللي ينعدّل (أو times.size لوقت جديد)
     val times = r.times.ifEmpty { listOf(io.github.emadqi.familytracker.Reminders.DEFAULT_TIME) }
     PlainCard("reminder-card") {
-        Title("⏰ التذكير")
+        Title("التذكير")
         Row(
             Modifier.fillMaxWidth().toggleableRow(r.on, onTurn).testTag("reminder-on"),
             verticalAlignment = Alignment.CenterVertically,
@@ -190,8 +206,7 @@ fun ReminderCard(r: ReminderView, onTurn: (Boolean) -> Unit, onTimes: (List<Stri
         Hint("أيام التذكير")
         androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.testTag("reminder-days")) {
             WEEK_ORDER.forEach { d ->
-                androidx.compose.material3.FilterChip(
-                    selected = d in r.days,
+                androidx.compose.material3.FilterChip(shape = chipShape(), colors = chipColors(), selected = d in r.days,
                     onClick = { onDays(if (d in r.days) r.days - d else r.days + d) },
                     label = { Text(DAY_NAMES[d]) },
                     modifier = Modifier.testTag("reminder-day-$d"),
@@ -199,7 +214,7 @@ fun ReminderCard(r: ReminderView, onTurn: (Boolean) -> Unit, onTimes: (List<Stri
             }
         }
         if (!r.enabled) {
-            Text("⚠️ التنبيهات متوقفة لتطبيق سجل العائلة من إعدادات الجوال، لذلك لن يصلك التذكير.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            Text("التنبيهات متوقفة لتطبيق سجل العائلة من إعدادات الجوال، لذلك لن يصلك التذكير.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
             Button(onClick = onEnable, modifier = Modifier.fillMaxWidth().testTag("reminder-enable")) { Text("السماح بالتنبيهات") }
         }
         Hint(

@@ -57,6 +57,7 @@ import io.github.emadqi.familytracker.Family
 import io.github.emadqi.familytracker.Reminders
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.foundation.isSystemInDarkTheme
+import io.github.emadqi.familytracker.R
 import io.github.emadqi.familytracker.data.Codec
 import io.github.emadqi.familytracker.data.Crypto
 import io.github.emadqi.familytracker.data.FamilyData
@@ -81,13 +82,13 @@ private sealed interface ImportStep {
     data object Saving : ImportStep
 }
 
-private enum class Tab(val label: String, val icon: String) { Entry("اليوم", "📝"), Summary("الملخص", "📊"), Share("المشاركة", "📤"), Settings("الإعدادات", "⚙️") }
+private enum class Tab(val label: String, val icon: Int) { Entry("اليوم", R.drawable.ic_today), Summary("الملخص", R.drawable.ic_summary), Share("المشاركة", R.drawable.ic_share), Settings("الإعدادات", R.drawable.ic_settings) }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FamilyApp(store: FamilyStore, space: String = Family.MINE, theme: String = "auto") {
+fun FamilyApp(store: FamilyStore, space: String = Family.MINE, theme: String = "auto", look: String = "navy") {
     val dark = when (theme) { "light" -> false; "dark" -> true; else -> isSystemInDarkTheme() }
-    FamilyTheme(dark = dark) {
+    FamilyTheme(dark = dark, look = Look.of(look)) {
         val state by store.state.collectAsStateWithLifecycle()
         val scope = rememberCoroutineScope()
         val context = LocalContext.current
@@ -124,7 +125,7 @@ fun FamilyApp(store: FamilyStore, space: String = Family.MINE, theme: String = "
                 val ok = withContext(Dispatchers.IO) {
                     runCatching { Reminders.update(context, on, times, days, Family.filledDays(Family.store(context).state.value.data)) }.isSuccess
                 }
-                if (!ok) snack.showSnackbar("⚠️ تعذّر حفظ إعداد التذكير، حاول مرة أخرى")
+                if (!ok) snack.showSnackbar("تعذّر حفظ إعداد التذكير، حاول مرة أخرى")
                 reminders = readReminders()
             }
         }
@@ -171,13 +172,13 @@ fun FamilyApp(store: FamilyStore, space: String = Family.MINE, theme: String = "
         }
 
         Scaffold(
-            topBar = { CenterAlignedTopAppBar(title = { Text("سجل العائلة", fontWeight = FontWeight.Bold) }) },
+            topBar = { AppHeader() },
             bottomBar = {
                 NavigationBar {
                     Tab.entries.forEach { t ->
                         NavigationBarItem(
                             selected = tab == t, onClick = { tab = t },
-                            icon = { Text(t.icon, style = MaterialTheme.typography.titleLarge) }, label = { Text(t.label) },
+                            icon = { androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(t.icon), contentDescription = null) }, label = { Text(t.label) },
                             modifier = Modifier.testTag("tab-${t.name.lowercase()}"),
                         )
                     }
@@ -250,7 +251,7 @@ fun FamilyApp(store: FamilyStore, space: String = Family.MINE, theme: String = "
                                 } catch (e: Exception) { say("تعذّر قفل الملف بكلمة السر"); return@launch }
                                 if (toDownloads) {
                                     val ok = withContext(Dispatchers.IO) { Export.saveToDownloads(context, name, text) }
-                                    say(if (ok) "تم الحفظ في التنزيلات${if (pass.isEmpty()) "" else " بكلمة سر 🔒"} ✓ ($name)" else "تعذّر الحفظ في التنزيلات. جرّب «مشاركة».")
+                                    say(if (ok) "تم الحفظ في التنزيلات${if (pass.isEmpty()) "" else " بكلمة سر"} ✓ ($name)" else "تعذّر الحفظ في التنزيلات. جرّب «مشاركة».")
                                 } else if (!Export.share(context, name, text)) {
                                     say("تعذّرت المشاركة")
                                 }
@@ -292,6 +293,7 @@ fun FamilyApp(store: FamilyStore, space: String = Family.MINE, theme: String = "
                                 onDelete = { Family.deleteDemo(context) },
                             )
                             ThemeCard(theme) { Family.setTheme(context, it) }
+                            LookCard(look) { Family.setLook(context, it) }
                             FeedbackCard { if (!openFeedback(context, version)) say("تعذّر فتح النموذج") }
                         },
                         onAdd = { name -> save { store.addMember(name).also { if (it) scope.launch { snack.showSnackbar("تمت إضافة ${name.trim()} ✓") } } } },
@@ -349,7 +351,7 @@ private fun SaveBar(state: FamilyStore.State, onRetry: () -> Unit, onBackup: () 
     if (state.status != FamilyStore.Status.SaveFailed && state.status != FamilyStore.Status.Corrupt) return
     Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().testTag("savebar")) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("⚠️ ${state.error}", color = MaterialTheme.colorScheme.onErrorContainer, fontWeight = FontWeight.Bold)
+            Text(state.error.orEmpty(), color = MaterialTheme.colorScheme.onErrorContainer, fontWeight = FontWeight.Bold)
             if (state.status == FamilyStore.Status.SaveFailed) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(onClick = onRetry, modifier = Modifier.testTag("savebar-retry")) { Text("إعادة المحاولة") }
@@ -362,9 +364,9 @@ private fun SaveBar(state: FamilyStore.State, onRetry: () -> Unit, onBackup: () 
 
 @Composable
 fun DataCard(d: FamilyData) {
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface), modifier = Modifier.fillMaxWidth().testTag("data")) {
+    FamilyCard(modifier = Modifier.fillMaxWidth().testTag("data")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("🗂️ بياناتك", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+            Text("بياناتك", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Stats(d, Modifier.testTag("stats"))
         }
     }

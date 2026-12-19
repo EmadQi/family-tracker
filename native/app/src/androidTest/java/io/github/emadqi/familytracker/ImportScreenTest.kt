@@ -101,7 +101,7 @@ class ImportScreenTest {
         ui.onNodeWithTag("import").performClick()
         ui.waitUntilAtLeastOneExists(hasText("ما في الملف"), 15_000)
         ui.onNodeWithTag("import-ok").performClick()
-        ui.waitUntilAtLeastOneExists(hasText("⚠️ تعذّر حفظ آخر تعديل. بياناتك السابقة سليمة."), 15_000)
+        ui.waitUntilAtLeastOneExists(hasText("تعذّر حفظ آخر تعديل. بياناتك السابقة سليمة."), 15_000)
         Thread.sleep(4000)
         ui.onNodeWithTag("savebar").assertExists()
         store.failWritesForTests = false

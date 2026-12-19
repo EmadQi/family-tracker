@@ -98,7 +98,7 @@ class ReminderTest {
         Reminders.run(app)
         until(what = "التنبيه ما طلع") { notifications().isNotEmpty() }
         val n = notifications().first().notification
-        assertEquals("📝 حان وقت تسجيل يوم العائلة", n.extras.getCharSequence("android.text").toString())
+        assertEquals("حان وقت تسجيل يوم العائلة", n.extras.getCharSequence("android.text").toString())
         assertEquals(android.app.Notification.VISIBILITY_PUBLIC, n.visibility)
     }
 
@@ -128,7 +128,7 @@ class ReminderTest {
         until(what = "التذكير ما اشتغل") { Reminders.config(app).on }
         ui.onNodeWithTag("reminder-test").performScrollTo().performClick()
         until(what = "التنبيه التجريبي ما طلع") { notifications().isNotEmpty() }
-        assertEquals("📝 حان وقت تسجيل يوم العائلة", notifications().first().notification.extras.getCharSequence("android.text").toString())
+        assertEquals("حان وقت تسجيل يوم العائلة", notifications().first().notification.extras.getCharSequence("android.text").toString())
         ui.onNodeWithTag("reminder-today-filled").assertDoesNotExist()
 
         // نسجّل اليوم: يطلع «سجّلت يوم اليوم…» لما نرجع للإعدادات

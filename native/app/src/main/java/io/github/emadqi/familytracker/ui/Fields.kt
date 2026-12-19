@@ -90,8 +90,7 @@ fun Field(
             val chosen = (value as? JsonArray)?.map { (it as JsonPrimitive).content }?.toSet() ?: emptySet()
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 members.forEach { m ->
-                    FilterChip(
-                        selected = m.id in chosen,
+                    FilterChip(shape = chipShape(), colors = chipColors(), selected = m.id in chosen,
                         // الإضافة والشيل يتحسبون داخل الحفظ من آخر قيمة محفوظة (ضغطتين سريعتين ما يضيع منها شي)
                         onClick = { onToggle(m.id) },
                         label = { Text(m.name) },
@@ -109,14 +108,13 @@ fun Field(
             val shown = item.options + chosen.filter { it !in item.options }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 shown.forEach { o ->
-                    FilterChip(
-                        selected = o in chosen,
+                    FilterChip(shape = chipShape(), colors = chipColors(), selected = o in chosen,
                         // الضغطة الثانية على نفس الخيار تلغيه. الحساب داخل الحفظ من آخر قيمة محفوظة.
                         onClick = { onToggle(o) },
-                        label = { Text(o) },
+                        label = { Text(if (item.id == "hobbies") o else plain(o)) },
                     )
                 }
-                FilterChip(selected = false, onClick = onAddOption, label = { Text("＋ إضافة") }, modifier = Modifier.testTag("$tag-add"))
+                FilterChip(shape = chipShape(), colors = chipColors(), selected = false, onClick = onAddOption, label = { Text("＋ إضافة") }, modifier = Modifier.testTag("$tag-add"))
             }
         }
         else -> Column(Modifier.fillMaxWidth().testTag(tag), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -133,7 +131,7 @@ fun Field(
 
 @Composable
 private fun Label(item: Item, modifier: Modifier = Modifier) =
-    Text(item.name, modifier = modifier, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyLarge)
+    Text(plain(item.name), modifier = modifier, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyLarge)
 
 @Composable
 fun Hint(text: String, modifier: Modifier = Modifier) =
@@ -188,13 +186,13 @@ private fun TimeRangeField(item: Item, value: JsonObject?, onChange: (JsonElemen
         OutlinedButton(
             onClick = { onChange(range("22:00", "06:00")) },
             modifier = Modifier.testTag("field-${item.id}-start"),
-        ) { Text("⏰ تحديد وقت ${item.name}") }
+        ) { Text("تحديد وقت ${item.name}") }
         return
     }
     var editing by remember { mutableStateOf<String?>(null) } // "from" أو "to"
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        TimeBox("😴 وقت النوم", from, Modifier.weight(1f).testTag("field-${item.id}-from")) { editing = "from" }
-        TimeBox("☀️ وقت الاستيقاظ", to, Modifier.weight(1f).testTag("field-${item.id}-to")) { editing = "to" }
+        TimeBox("وقت النوم", from, Modifier.weight(1f).testTag("field-${item.id}-from")) { editing = "from" }
+        TimeBox("وقت الاستيقاظ", to, Modifier.weight(1f).testTag("field-${item.id}-to")) { editing = "to" }
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("مدة ${item.name}: ${duration(Analytics.rangeMinutes(from, to))}", modifier = Modifier.weight(1f).testTag("field-${item.id}-total"), fontWeight = FontWeight.Bold)
@@ -205,7 +203,7 @@ private fun TimeRangeField(item: Item, value: JsonObject?, onChange: (JsonElemen
         val st = rememberTimePickerState(cur.substring(0, 2).toInt(), cur.substring(3, 5).toInt(), is24Hour = false)
         AlertDialog(
             onDismissRequest = { editing = null },
-            title = { Text(if (part == "from") "😴 وقت النوم" else "☀️ وقت الاستيقاظ") },
+            title = { Text(if (part == "from") "وقت النوم" else "وقت الاستيقاظ") },
             text = { TimePicker(st) },
             confirmButton = {
                 TextButton(onClick = {
