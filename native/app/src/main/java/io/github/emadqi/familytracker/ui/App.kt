@@ -86,9 +86,9 @@ private enum class Tab(val label: String, val icon: Int) { Entry("اليوم", R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FamilyApp(store: FamilyStore, space: String = Family.MINE, theme: String = "auto", look: String = "navy") {
+fun FamilyApp(store: FamilyStore, space: String = Family.MINE, theme: String = "auto") {
     val dark = when (theme) { "light" -> false; "dark" -> true; else -> isSystemInDarkTheme() }
-    FamilyTheme(dark = dark, look = Look.of(look)) {
+    FamilyTheme(dark = dark) {
         val state by store.state.collectAsStateWithLifecycle()
         val scope = rememberCoroutineScope()
         val context = LocalContext.current
@@ -293,7 +293,6 @@ fun FamilyApp(store: FamilyStore, space: String = Family.MINE, theme: String = "
                                 onDelete = { Family.deleteDemo(context) },
                             )
                             ThemeCard(theme) { Family.setTheme(context, it) }
-                            LookCard(look) { Family.setLook(context, it) }
                             FeedbackCard { if (!openFeedback(context, version)) say("تعذّر فتح النموذج") }
                         },
                         onAdd = { name -> save { store.addMember(name).also { if (it) scope.launch { snack.showSnackbar("تمت إضافة ${name.trim()} ✓") } } } },

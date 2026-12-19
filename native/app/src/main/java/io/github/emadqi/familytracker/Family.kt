@@ -30,9 +30,6 @@ object Family {
     private val _theme = MutableStateFlow("auto")
     /** auto (حسب الجهاز) أو light أو dark */
     val theme: StateFlow<String> = _theme.asStateFlow()
-    private val _look = MutableStateFlow("navy")
-    /** الشكل: navy (كحلي ورمادي) أو sand (رملي مزخرف) */
-    val look: StateFlow<String> = _look.asStateFlow()
     @Volatile private var started = false
     /** فيه عائلة تجريبية محمّلة؟ (الشاشة تراقبه، عشان يتحدّث بعد التحميل والمسح) */
     private val _demoExists = MutableStateFlow(false)
@@ -47,7 +44,6 @@ object Family {
         _demoExists.value = hasDemo(c)
         _space.value = if (p.getString("space", MINE) == DEMO && hasDemo(c)) DEMO else MINE
         _theme.value = p.getString("theme", "auto").takeIf { it in setOf("auto", "light", "dark") } ?: "auto"
-        _look.value = p.getString("look", "navy").takeIf { it in setOf("navy", "sand") } ?: "navy"
         started = true
     }
 
@@ -92,11 +88,6 @@ object Family {
         _space.value = s
     }
 
-    fun setLook(c: Context, l: String) {
-        prefs(c).edit().putString("look", l).commit()
-        _look.value = l
-    }
-
     fun setTheme(c: Context, t: String) {
         prefs(c).edit().putString("theme", t).commit()
         _theme.value = t
@@ -133,6 +124,5 @@ object Family {
         started = false
         _space.value = MINE
         _theme.value = "auto"
-        _look.value = "navy"
     }
 }

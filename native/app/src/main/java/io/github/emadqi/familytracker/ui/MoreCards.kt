@@ -100,22 +100,6 @@ fun ThemeCard(theme: String, onTheme: (String) -> Unit) {
     }
 }
 
-@Composable
-fun LookCard(look: String, onLook: (String) -> Unit) {
-    PlainCard("look-card") {
-        Title("الشكل")
-        Look.entries.forEach { l ->
-            Row(
-                Modifier.fillMaxWidth().selectable(look == l.key, role = Role.RadioButton) { onLook(l.key) }.testTag("look-${l.key}"),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(selected = look == l.key, onClick = null)
-                Text(l.label, modifier = Modifier.padding(start = 8.dp))
-            }
-        }
-    }
-}
-
 private const val FORM = "https://docs.google.com/forms/d/e/1FAIpQLSdvOKFbNUWjHcQXXaq5EDgVQpU_YyMqjJhCyNOdOpZ43vLfqQ/viewform?usp=pp_url"
 
 /** رابط نموذج الملاحظات: فيه اسم الصفحة ورقم النسخة بس، ولا شيء من بيانات العائلة. */
