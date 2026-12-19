@@ -1,5 +1,7 @@
 .claude/*
 !.claude/settings.json
+!.claude/skills/
+!.claude/skills/**
 .DS_Store
 node_modules/
 # www تتبنى من ملفات الويب اللي في الجذر (npm run www)، فما ترتفع

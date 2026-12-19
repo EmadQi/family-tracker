@@ -45,12 +45,14 @@ jobs:
           else
             echo "::warning::مفتاح التوقيع مو موجود في أسرار المستودع، فالنسخة للتجربة فقط"
           fi
-      - name: البناء واختبارات الملفات وكلمة السر
+      - name: الفحص الشامل (XML والخصوصية والبناء والاختبارات)
+        working-directory: .
+        run: bash scripts/check.sh
+      - name: بناء النسخة الموقّعة
+        if: env.KEYSTORE_FILE != ''
         env:
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-        run: |
-          chmod +x gradlew
-          ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleDebugAndroidTest ${KEYSTORE_FILE:+assembleRelease}
+        run: ./gradlew --no-daemon assembleRelease
       - name: تجهيز الملفات
         run: |
           mkdir -p ../out
