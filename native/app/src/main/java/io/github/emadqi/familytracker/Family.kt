@@ -33,6 +33,13 @@ object Family {
     private val _look = MutableStateFlow("grouped")
     /** الشكل: grouped (قوائم مجمّعة) أو sand (رملي مزخرف) */
     val look: StateFlow<String> = _look.asStateFlow()
+    /** آخر نسخة احتياطية (وقت بالملي ثانية، 0 = ما سُجّلت)، وهل التذكير شغّال، وتأجيل البطاقة. كله داخل الجوال. */
+    data class Backup(val lastAt: Long = 0L, val remind: Boolean = true, val snoozeUntil: Long = 0L, val firstSeen: Long = 0L)
+    private val _backup = MutableStateFlow(Backup())
+    val backup: StateFlow<Backup> = _backup.asStateFlow()
+    /** حجم الخط: 100 أو 115 أو 130 (نسبة مئوية فوق حجم النظام) */
+    private val _fontScale = MutableStateFlow(100)
+    val fontScale: StateFlow<Int> = _fontScale.asStateFlow()
     @Volatile private var started = false
     /** فيه عائلة تجريبية محمّلة؟ (الشاشة تراقبه، عشان يتحدّث بعد التحميل والمسح) */
     private val _demoExists = MutableStateFlow(false)
@@ -48,7 +55,32 @@ object Family {
         _space.value = if (p.getString("space", MINE) == DEMO && hasDemo(c)) DEMO else MINE
         _theme.value = p.getString("theme", "auto").takeIf { it in setOf("auto", "light", "dark") } ?: "auto"
         _look.value = p.getString("look", "grouped").takeIf { it in setOf("grouped", "sand") } ?: "grouped"
+        // أول مرة يشتغل فيها التطبيق: نبدأ عدّ الأيام من هنا (ما نزعج المستخدم من أول يوم)
+        val first = p.getLong("backup_first", 0L).takeIf { it > 0L } ?: System.currentTimeMillis().also { p.edit().putLong("backup_first", it).commit() }
+        _backup.value = Backup(p.getLong("backup_at", 0L), p.getBoolean("backup_remind", true), p.getLong("backup_snooze", 0L), first)
+        _fontScale.value = p.getInt("font_scale", 100).takeIf { it in FONT_SCALES } ?: 100
         started = true
+    }
+
+    val FONT_SCALES = listOf(100, 115, 130)
+
+    /** سجّل إن المستخدم صدّر نسخة (التنزيلات أو المشاركة). */
+    fun markBackup(c: Context, now: Long = System.currentTimeMillis()) {
+        prefs(c).edit().putLong("backup_at", now).putLong("backup_snooze", 0L).commit()
+        _backup.value = _backup.value.copy(lastAt = now, snoozeUntil = 0L)
+    }
+    fun snoozeBackup(c: Context, until: Long) {
+        prefs(c).edit().putLong("backup_snooze", until).commit()
+        _backup.value = _backup.value.copy(snoozeUntil = until)
+    }
+    fun setBackupRemind(c: Context, on: Boolean) {
+        prefs(c).edit().putBoolean("backup_remind", on).commit()
+        _backup.value = _backup.value.copy(remind = on)
+    }
+    fun setFontScale(c: Context, pct: Int) {
+        val v = pct.takeIf { it in FONT_SCALES } ?: 100
+        prefs(c).edit().putInt("font_scale", v).commit()
+        _fontScale.value = v
     }
 
     fun store(c: Context, space: String = MINE): FamilyStore = synchronized(this) {
@@ -83,6 +115,14 @@ object Family {
     fun requestToday(c: Context) {
         if (_space.value != MINE) setSpace(c, MINE)
         _openToday.value++
+    }
+
+    /** من اختصار الأيقونة: يفتح تبويب معيّن (share أو summary) في بياناتك. */
+    private val _wantTab = MutableStateFlow(0 to "")
+    val wantTab: StateFlow<Pair<Int, String>> = _wantTab.asStateFlow()
+    fun requestTab(c: Context, tab: String) {
+        if (_space.value != MINE) setSpace(c, MINE)
+        _wantTab.value = (_wantTab.value.first + 1) to tab
     }
 
     fun hasDemo(c: Context) = c.applicationContext.getDatabasePath(DEMO_DB).exists()
@@ -134,5 +174,7 @@ object Family {
         _space.value = MINE
         _theme.value = "auto"
         _look.value = "grouped"
+        _backup.value = Backup()
+        _fontScale.value = 100
     }
 }

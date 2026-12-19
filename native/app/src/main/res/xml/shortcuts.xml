@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="today"
+        android:enabled="true"
+        android:shortcutShortLabel="@string/shortcut_today">
+        <intent
+            android:action="io.github.emadqi.familytracker.OPEN_TODAY"
+            android:targetClass="io.github.emadqi.familytracker.MainActivity"
+            android:targetPackage="io.github.emadqi.familytracker" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="backup"
+        android:enabled="true"
+        android:shortcutShortLabel="@string/shortcut_backup">
+        <intent
+            android:action="io.github.emadqi.familytracker.OPEN_SHARE"
+            android:targetClass="io.github.emadqi.familytracker.MainActivity"
+            android:targetPackage="io.github.emadqi.familytracker" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="summary"
+        android:enabled="true"
+        android:shortcutShortLabel="@string/shortcut_summary">
+        <intent
+            android:action="io.github.emadqi.familytracker.OPEN_SUMMARY"
+            android:targetClass="io.github.emadqi.familytracker.MainActivity"
+            android:targetPackage="io.github.emadqi.familytracker" />
+    </shortcut>
+</shortcuts>

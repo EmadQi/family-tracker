@@ -33,7 +33,7 @@ import io.github.emadqi.familytracker.data.FamilyData
 
 /** «المشاركة»: البيانات، والتصدير (نسخة احتياطية)، والاستيراد. */
 @Composable
-fun ShareScreen(d: FamilyData, enabled: Boolean, undo: @Composable () -> Unit = {}, onImport: () -> Unit, onExport: (memberIds: Set<String>, toDownloads: Boolean, pass: String) -> Unit) {
+fun ShareScreen(d: FamilyData, enabled: Boolean, backupDays: Int? = null, remind: Boolean = true, onRemind: (Boolean) -> Unit = {}, undo: @Composable () -> Unit = {}, onImport: () -> Unit, onExport: (memberIds: Set<String>, toDownloads: Boolean, pass: String) -> Unit) {
     // الأفراد اللي ما ينصدّرون (الافتراضي: الكل ينصدّر، والفرد الجديد ينصدّر تلقائيًا)
     var skip by remember { mutableStateOf(emptySet<String>()) }
     val ids = d.members.map { it.id }.filter { it !in skip }.toSet()
@@ -41,6 +41,7 @@ fun ShareScreen(d: FamilyData, enabled: Boolean, undo: @Composable () -> Unit = 
     var again by remember { mutableStateOf("") }
     val passOk = pass.isEmpty() || pass == again
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        BackupStatusCard(backupDays, remind, onRemind)
         FamilyCard(modifier = Modifier.fillMaxWidth().testTag("export-card")) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("تصدير نسخة احتياطية", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)

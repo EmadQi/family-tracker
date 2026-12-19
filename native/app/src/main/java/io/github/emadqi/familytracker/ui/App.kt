@@ -58,6 +58,7 @@ import io.github.emadqi.familytracker.Reminders
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.foundation.isSystemInDarkTheme
 import io.github.emadqi.familytracker.R
+import io.github.emadqi.familytracker.data.BackupPolicy
 import io.github.emadqi.familytracker.data.Codec
 import io.github.emadqi.familytracker.data.Crypto
 import io.github.emadqi.familytracker.data.FamilyData
@@ -86,12 +87,15 @@ private enum class Tab(val label: String, val icon: Int) { Entry("اليوم", R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FamilyApp(store: FamilyStore, space: String = Family.MINE, theme: String = "auto", look: String = "grouped") {
+fun FamilyApp(store: FamilyStore, space: String = Family.MINE, theme: String = "auto", look: String = "grouped", fontScale: Int = 100) {
     val dark = when (theme) { "light" -> false; "dark" -> true; else -> isSystemInDarkTheme() }
-    FamilyTheme(dark = dark, look = Look.of(look)) {
+    FamilyTheme(dark = dark, look = Look.of(look), fontScale = fontScale) {
         val state by store.state.collectAsStateWithLifecycle()
         val scope = rememberCoroutineScope()
         val context = LocalContext.current
+        val backup by Family.backup.collectAsStateWithLifecycle()
+        val nowMs = System.currentTimeMillis()
+        val backupDays = BackupPolicy.daysSince(nowMs, backup.lastAt)
         val snack = remember { SnackbarHostState() }
         var step by remember { mutableStateOf<ImportStep?>(null) }
         var tab by rememberSaveable { mutableStateOf(Tab.Entry) }
@@ -108,6 +112,14 @@ fun FamilyApp(store: FamilyStore, space: String = Family.MINE, theme: String = "
         // الضغط على تنبيه التذكير: تسجيل اليوم
         val openToday by Family.openToday.collectAsStateWithLifecycle()
         var handledOpen by rememberSaveable { mutableStateOf(Family.openToday.value) }
+        val wantTab by Family.wantTab.collectAsStateWithLifecycle()
+        var handledTab by rememberSaveable { mutableStateOf(Family.wantTab.value.first) }
+        LaunchedEffect(wantTab) {
+            if (wantTab.first != handledTab) {
+                handledTab = wantTab.first
+                Tab.entries.firstOrNull { it.name.lowercase() == wantTab.second }?.let { tab = it }
+            }
+        }
         LaunchedEffect(openToday) {
             if (openToday != handledOpen) { handledOpen = openToday; tab = Tab.Entry; date = LocalDate.now().toString() }
         }
@@ -203,6 +215,10 @@ fun FamilyApp(store: FamilyStore, space: String = Family.MINE, theme: String = "
                 )
                 if (state.status == FamilyStore.Status.Loading) { Text("جارٍ التحميل…"); return@Column }
                 val d = state.data
+                if (tab == Tab.Entry && space == Family.MINE && enabled &&
+                    BackupPolicy.due(nowMs, backup.lastAt, backup.snoozeUntil, backup.remind, !d.isEmpty, backup.firstSeen)) {
+                    BackupBanner(BackupPolicy.daysSince(nowMs, backup.lastAt) ?: BackupPolicy.daysSince(nowMs, backup.firstSeen), onSave = { tab = Tab.Share }, onLater = { Family.snoozeBackup(context, snoozeUntil()) })
+                }
                 when (tab) {
                     Tab.Entry -> EntryScreen(
                         d, date, onDate = { date = it }, enabled = enabled,
@@ -224,7 +240,7 @@ fun FamilyApp(store: FamilyStore, space: String = Family.MINE, theme: String = "
                         },
                     )
                     Tab.Share -> ShareScreen(
-                        d, enabled = enabled && step == null,
+                        d, enabled = enabled && step == null, backupDays = backupDays, remind = backup.remind, onRemind = { Family.setBackupRemind(context, it) },
                         undo = {
                             if (snapTime != null) UndoCard(
                                 time = snapTime.takeIf { it.length >= 10 }?.let { showDate(it.take(10)) } ?: "وقت غير معروف",
@@ -251,10 +267,11 @@ fun FamilyApp(store: FamilyStore, space: String = Family.MINE, theme: String = "
                                 } catch (e: Exception) { say("تعذّر قفل الملف بكلمة السر"); return@launch }
                                 if (toDownloads) {
                                     val ok = withContext(Dispatchers.IO) { Export.saveToDownloads(context, name, text) }
+                                    if (ok && space == Family.MINE) markBackupDone(context)
                                     say(if (ok) "تم الحفظ في التنزيلات${if (pass.isEmpty()) "" else " بكلمة سر"} ✓ ($name)" else "تعذّر الحفظ في التنزيلات. جرّب «مشاركة».")
                                 } else if (!Export.share(context, name, text)) {
                                     say("تعذّرت المشاركة")
-                                }
+                                } else if (space == Family.MINE) markBackupDone(context)
                             }
                         },
                     )
@@ -293,6 +310,7 @@ fun FamilyApp(store: FamilyStore, space: String = Family.MINE, theme: String = "
                                 onDelete = { Family.deleteDemo(context) },
                             )
                             ThemeCard(theme) { Family.setTheme(context, it) }
+                            FontScaleCard(fontScale) { Family.setFontScale(context, it) }
                             LookCard(look) { Family.setLook(context, it) }
                             FeedbackCard { if (!openFeedback(context, version)) say("تعذّر فتح النموذج") }
                         },

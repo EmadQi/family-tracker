@@ -31,6 +31,10 @@ import java.time.ZoneId
 object Reminders {
     const val ACTION_ALARM = "io.github.emadqi.familytracker.REMIND"
     const val ACTION_OPEN = "io.github.emadqi.familytracker.OPEN_TODAY"
+    /** زر «ذكّرني بعد ساعة» في التنبيه، ثم المنبّه اللي يعرضه من جديد */
+    const val ACTION_SNOOZE = "io.github.emadqi.familytracker.SNOOZE"
+    const val ACTION_SNOOZE_FIRE = "io.github.emadqi.familytracker.SNOOZE_FIRE"
+    const val SNOOZE_MS = 3_600_000L
     const val CHANNEL = "daily"
     private const val TAG = "FamilyReminders"
     private const val NOTIFICATION_ID = 1
@@ -118,6 +122,19 @@ object Reminders {
         else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
     }
 
+    /** «ذكّرني بعد ساعة»: يقفل التنبيه ويضبط منبّه واحد بعد ساعة. */
+    fun snooze(c: Context, now: Long = System.currentTimeMillis()) {
+        NotificationManagerCompat.from(c).cancel(NOTIFICATION_ID)
+        val am = c.getSystemService(AlarmManager::class.java)
+        val pi = PendingIntent.getBroadcast(c, 3, Intent(c, ReminderReceiver::class.java).setAction(ACTION_SNOOZE_FIRE), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val at = now + SNOOZE_MS
+        val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()
+        if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi) else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
+    }
+
+    /** المنبّه المؤجّل وصل: نعرض التنبيه لو اليوم لسه ما انعبّى. */
+    fun snoozeFired(c: Context) { if (!todayFilled(c)) show(c) }
+
     fun createChannel(c: Context) {
         c.getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(CHANNEL, "التذكير اليومي", NotificationManager.IMPORTANCE_HIGH)
@@ -153,6 +170,8 @@ object Reminders {
             // النص عام وما فيه شي من بيانات العائلة، فيظهر كامل على شاشة القفل
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setContentIntent(PendingIntent.getActivity(c, 0, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+            .addAction(0, "سجّل الآن", PendingIntent.getActivity(c, 1, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
+            .addAction(0, "ذكّرني بعد ساعة", PendingIntent.getBroadcast(c, 2, Intent(c, ReminderReceiver::class.java).setAction(ACTION_SNOOZE), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
             .setAutoCancel(true)
         return try {
             NotificationManagerCompat.from(c).notify(NOTIFICATION_ID, b.build())
@@ -166,5 +185,9 @@ object Reminders {
 
 /** المنبّه، وإعادة تشغيل الجوال، وتغيير الوقت، وتحديث التطبيق: كلها تعرض المستحق وتحط اللي بعده. */
 class ReminderReceiver : BroadcastReceiver() {
-    override fun onReceive(context: Context, intent: Intent) = Reminders.run(context)
+    override fun onReceive(context: Context, intent: Intent) = when (intent.action) {
+        Reminders.ACTION_SNOOZE -> Reminders.snooze(context)
+        Reminders.ACTION_SNOOZE_FIRE -> Reminders.snoozeFired(context)
+        else -> Reminders.run(context)
+    }
 }

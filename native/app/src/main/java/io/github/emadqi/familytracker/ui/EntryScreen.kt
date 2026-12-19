@@ -18,10 +18,27 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.TextButton
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.runtime.saveable.rememberSaveable
+import io.github.emadqi.familytracker.data.TodayLogic
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -94,6 +111,9 @@ fun EntryScreen(d: FamilyData, date: String, onDate: (String) -> Unit, enabled: 
                 modifier = Modifier.testTag("day-next").semantics { contentDescription = "اليوم التالي" }) { androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(R.drawable.ic_chevron_left), contentDescription = null) }
         }
 
+        WeekStrip(d, m.id, date, today, onDate)
+        DayProgress(d, m.id, date)
+
         Part("يوم العائلة", "مشترك، يُسجَّل مرة واحدة لكل العائلة")
         d.sections.filter { it.scope == "family" }.forEach { s -> SectionCard(d, s, FAMILY, date, enabled, act) { adding = FAMILY to it } }
 
@@ -155,20 +175,86 @@ private fun Part(title: String, hint: String) {
 
 @Composable
 private fun SectionCard(d: FamilyData, s: Section, owner: String, date: String, enabled: Boolean, act: EntryActions, onAdd: (Item) -> Unit) {
-    val items = d.items.filter { it.sectionId == s.id && (owner == FAMILY || it.memberId == null || it.memberId == owner) }
+    val items = TodayLogic.itemsOf(d, s, owner)
+    val mine = TodayLogic.entriesOf(d, s, owner, date)
+    val copy = TodayLogic.copyable(d, s, owner, date)
+    // مفتوح دايمًا في الأول. الضغط على العنوان يطويه ويبيّن قيمته بسطر.
+    var folded by rememberSaveable(owner, date, s.id) { mutableStateOf(false) }
     FamilyCard(modifier = Modifier.fillMaxWidth().testTag("section-${s.id}")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(plain(s.name), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
-            if (items.isEmpty()) Hint("لا توجد عناصر بعد.")
-            items.forEachIndexed { i, it ->
-                if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                val value = d.entries.firstOrNull { e -> e.memberId == owner && e.date == date && e.itemId == it.id }?.value
-                // المفتاح: لو تغيّر اليوم أو الفرد، الحقل يبدأ من جديد بقيمته
-                androidx.compose.runtime.key(owner, date, it.id) {
-                    Field(it, value, d.members, onChange = { v -> if (enabled) act.setEntry(owner, it.id, v) }, onAddOption = { if (enabled) onAdd(it) },
-                        onToggle = { o -> if (enabled) act.toggle(owner, it.id, o) })
+            Row(Modifier.fillMaxWidth().clickable { folded = !folded }.testTag("fold-${s.id}"), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.size(10.dp).clip(CircleShape).background(if (mine.isNotEmpty()) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant))
+                Text(plain(s.name), fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.primary)
+                Spacer(Modifier.weight(1f))
+                if (folded) {
+                    val byItem = items.associateBy { it.id }
+                    val line = mine.mapNotNull { e -> byItem[e.itemId]?.let { it -> formatValue(it, e.value, d).let { v -> if (it.id == "hobbies") v else plain(v) } } }.filter { it.isNotBlank() }.joinToString("، ")
+                    Text(line.ifEmpty { "لم تُسجَّل" }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(2f, fill = false))
+                }
+                androidx.compose.material3.Icon(
+                    androidx.compose.ui.res.painterResource(R.drawable.ic_chevron_left), contentDescription = if (folded) "فتح القسم" else "طي القسم",
+                    modifier = Modifier.rotate(if (folded) -90f else 90f), tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (!folded) {
+                if (copy.isNotEmpty() && enabled) {
+                    OutlinedButton(onClick = { copy.forEach { e -> act.setEntry(owner, e.itemId, e.value) } }, modifier = Modifier.testTag("copy-yesterday-${s.id}")) { Text("نسخ من أمس") }
+                }
+                if (items.isEmpty()) Hint("لا توجد عناصر بعد.")
+                items.forEachIndexed { i, it ->
+                    if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    val value = d.entries.firstOrNull { e -> e.memberId == owner && e.date == date && e.itemId == it.id }?.value
+                    // المفتاح: لو تغيّر اليوم أو الفرد، الحقل يبدأ من جديد بقيمته
+                    androidx.compose.runtime.key(owner, date, it.id) {
+                        Field(it, value, d.members, onChange = { v -> if (enabled) act.setEntry(owner, it.id, v) }, onAddOption = { if (enabled) onAdd(it) },
+                            onToggle = { o -> if (enabled) act.toggle(owner, it.id, o) })
+                    }
                 }
             }
+        }
+    }
+}
+
+/** شريط الأسبوع (السبت إلى الجمعة): نقطة تحت اليوم لو فيه تسجيل. الضغط على يوم يفتحه. */
+@Composable
+private fun WeekStrip(d: FamilyData, memberId: String, date: String, today: String, onDate: (String) -> Unit) {
+    val week = TodayLogic.weekOf(LocalDate.parse(date))
+    val filled = TodayLogic.filledDates(d, memberId)
+    val names = listOf("الاثنين" to "إث", "الثلاثاء" to "ثل", "الأربعاء" to "أر", "الخميس" to "خم", "الجمعة" to "جم", "السبت" to "سب", "الأحد" to "أح")
+    Row(Modifier.fillMaxWidth().testTag("week-strip"), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        week.forEach { day ->
+            val iso = day.toString()
+            val sel = iso == date
+            val future = iso > today
+            val (full, short) = names[day.dayOfWeek.value - 1]
+            val c = MaterialTheme.colorScheme
+            Column(
+                Modifier.weight(1f).clip(RoundedCornerShape(12.dp)).background(if (sel) c.primary else androidx.compose.ui.graphics.Color.Transparent)
+                    .clickable(enabled = !future) { onDate(iso) }.padding(vertical = 8.dp).testTag("week-$iso")
+                    .semantics { contentDescription = full + " " + day.dayOfMonth + (if (iso in filled) "، فيه تسجيل" else "") },
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                val tint = if (sel) c.onPrimary else if (future) c.outline else c.onSurfaceVariant
+                Text(short, style = MaterialTheme.typography.labelSmall, color = tint)
+                Text("${day.dayOfMonth}", fontWeight = FontWeight.Bold, color = if (sel) c.onPrimary else if (future) c.outline else c.onSurface)
+                Box(Modifier.size(6.dp).clip(CircleShape).background(if (iso in filled) (if (sel) c.onPrimary else c.primary) else androidx.compose.ui.graphics.Color.Transparent))
+            }
+        }
+    }
+}
+
+/** «4 من 7 أقسام مسجّلة» مع شريط تقدّم. */
+@Composable
+private fun DayProgress(d: FamilyData, memberId: String, date: String) {
+    val (done, total) = TodayLogic.progress(d, memberId, date)
+    if (total == 0) return
+    FamilyCard(modifier = Modifier.fillMaxWidth().testTag("day-progress")) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("$done من $total أقسام مسجّلة", fontWeight = FontWeight.Bold)
+                Text(if (done == total) "اكتمل اليوم" else "باقي ${total - done}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            LinearProgressIndicator(progress = { done.toFloat() / total }, modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)))
         }
     }
 }

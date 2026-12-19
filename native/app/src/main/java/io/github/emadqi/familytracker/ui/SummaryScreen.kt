@@ -93,9 +93,17 @@ data class SumUi(
     }
 }
 
-/** ألوان الأفراد في الرسوم: من Radix Colors (رخصة MIT، الدرجة 9 المخصصة للتعبئة)، بدون تعديل. */
-private val COLORS = listOf(0xFF12A594, 0xFF6E56CF, 0xFF0090FF, 0xFFF76B15, 0xFFFFC53D, 0xFFE93D82, 0xFFAD7F58, 0xFF00A2C7).map { Color(it) }
-private fun colorOf(d: FamilyData, id: String) = COLORS[maxOf(0, d.members.indexOfFirst { it.id == id }) % COLORS.size]
+/**
+ * ألوان الأفراد في الرسوم: من Radix Colors (رخصة MIT) بدون تعديل، بدرجة أهدى من الدرجة 9 الفاقعة:
+ * النهاري الدرجة 8، والليلي الدرجة 8 من السلسلة الليلية، عشان ما تصرخ فوق الخلفية.
+ */
+private val COLORS_LIGHT = listOf(0xFF53B9AB, 0xFFAA99EC, 0xFF5EB1EF, 0xFFEC9455, 0xFFE2A336, 0xFFDD93C2, 0xFFCEA37E, 0xFF3DB9CF).map { Color(it) }
+private val COLORS_DARK = listOf(0xFF207E73, 0xFF6958AD, 0xFF2870BD, 0xFFA35829, 0xFF8F6424, 0xFFA84885, 0xFF7C5F46, 0xFF11809C).map { Color(it) }
+@Composable
+private fun colorOf(d: FamilyData, id: String): Color {
+    val colors = if (LocalDark.current) COLORS_DARK else COLORS_LIGHT
+    return colors[maxOf(0, d.members.indexOfFirst { it.id == id }) % colors.size]
+}
 
 private val AR = Locale.forLanguageTag("ar")
 private val monthFormat = DateTimeFormatter.ofPattern("MMMM yyyy", AR)
@@ -335,6 +343,17 @@ private fun Legend(d: FamilyData, scope: List<Member>) {
 // ---------- ملخص المرض ----------
 @Composable
 private fun IllnessSummary(d: FamilyData, u: SumUi, onUi: (SumUi.() -> SumUi) -> Unit, s: Summaries.Illness, scope: List<Member>, single: Boolean, onOpenDay: (String, String?) -> Unit) {
+    // حالات ما انتهت: آخر يوم فيها اليوم أو أمس
+    val today = LocalDate.now()
+    val ongoing = s.periods.filter { LocalDate.parse(it.period.end) >= today.minusDays(1) }
+    if (ongoing.isNotEmpty()) PlainCard("sum-ill-now") {
+        Text(if (ongoing.size == 1) "${ongoing[0].member.name} مريض الآن" else "مرضى الآن: " + ongoing.joinToString("، ") { it.member.name },
+            fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.error)
+        ongoing.forEach { p ->
+            val days = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.parse(p.period.start), today).toInt() + 1
+            Hint("${p.member.name}: اليوم ${if (days == 1) "الأول" else "رقم $days"} منذ ${showShort(p.period.start)}" + if (p.reasons.isNotEmpty()) "، " + p.reasons.joinToString("، ") { plain(it) } else "")
+        }
+    }
     val k4 = if (u.mode == Mode.MONTH) {
         val diff = s.calDays - (s.prevDays ?: 0)
         Triple(if (diff == 0) "بدون تغيير" else if (diff > 0) "$diff أكثر" else "${-diff} أقل",

@@ -2,4 +2,9 @@
 <resources>
     <color name="ic_launcher_background">#2E7D6B</color>
     <color name="window_bg">#F6F3EC</color>
+    <!-- ويدجت اليوم: ألوان Radix (Slate وIris) بدون تعديل -->
+    <color name="widget_bg">#F9F9FB</color>
+    <color name="widget_text">#1C2024</color>
+    <color name="widget_sub">#60646C</color>
+    <color name="widget_accent">#5B5BD6</color>
 </resources>

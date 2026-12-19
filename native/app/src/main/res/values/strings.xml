@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">سجل العائلة</string>
+    <string name="widget_open">سجّل يوم اليوم</string>
+    <string name="widget_description">يفتح تسجيل يوم اليوم بضغطة واحدة</string>
+    <string name="shortcut_today">سجّل اليوم</string>
+    <string name="shortcut_backup">نسخة احتياطية</string>
+    <string name="shortcut_summary">الملخص</string>
 </resources>

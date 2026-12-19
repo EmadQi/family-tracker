@@ -97,12 +97,13 @@ private fun typography(look: Look): Typography {
 
 /** نهاري وليلي، وشكل كحلي أو رملي، وكل الشاشات من اليمين لليسار. */
 @Composable
-fun FamilyTheme(dark: Boolean = isSystemInDarkTheme(), look: Look = Look.Grouped, content: @Composable () -> Unit) {
+fun FamilyTheme(dark: Boolean = isSystemInDarkTheme(), look: Look = Look.Grouped, fontScale: Int = 100, content: @Composable () -> Unit) {
+    val base = androidx.compose.ui.platform.LocalDensity.current
     val colors = when (look) {
         Look.Sand -> if (dark) SandDarkScheme else SandLightScheme
         Look.Grouped -> if (dark) GroupedDarkScheme else GroupedLightScheme
     }
     MaterialTheme(colorScheme = colors, typography = typography(look)) {
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl, LocalLook provides look, LocalDark provides dark, content = content)
+        CompositionLocalProvider(androidx.compose.ui.platform.LocalDensity provides androidx.compose.ui.unit.Density(base.density, base.fontScale * fontScale / 100f), LocalLayoutDirection provides LayoutDirection.Rtl, LocalLook provides look, LocalDark provides dark, content = content)
     }
 }
