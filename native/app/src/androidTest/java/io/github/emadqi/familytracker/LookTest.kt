@@ -37,8 +37,8 @@ class LookTest {
 
     @Test fun lookIsSavedAndEveryTabOpens() {
         open()
-        tabs() // الكحلي هو الافتراضي
-        ui.onNodeWithTag("look-navy").performScrollTo().assertIsSelected()
+        tabs() // قوائم مجمّعة هو الافتراضي
+        ui.onNodeWithTag("look-grouped").performScrollTo().assertIsSelected()
         ui.onNodeWithTag("look-sand").performScrollTo().performClick()
         ui.waitUntilAtLeastOneExists(hasTestTag("look-sand"), 5_000)
         ui.onNodeWithTag("look-sand").assertIsSelected()
@@ -48,7 +48,10 @@ class LookTest {
         scenario?.close(); Family.resetForTests(); open()
         ui.onNodeWithTag("tab-settings").performClick()
         ui.onNodeWithTag("look-sand").performScrollTo().assertIsSelected()
-        ui.onNodeWithTag("look-navy").performScrollTo().performClick()
-        assertEquals("navy", TestFiles.app.getSharedPreferences("settings", 0).getString("look", null))
+        ui.onNodeWithTag("look-grouped").performScrollTo().performClick()
+        ui.waitUntilAtLeastOneExists(hasTestTag("look-grouped"), 5_000)
+        ui.onNodeWithTag("look-grouped").assertIsSelected()
+        assertEquals("grouped", TestFiles.app.getSharedPreferences("settings", 0).getString("look", null))
+        tabs()
     }
 }

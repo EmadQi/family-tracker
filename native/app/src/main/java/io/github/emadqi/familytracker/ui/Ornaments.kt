@@ -42,7 +42,11 @@ private val SandHeaderDark get() = BronzeDark[2]
 
 /** شكل الأزرار الصغيرة (الخيارات): الرملي بزوايا مقطوعة. */
 @Composable
-fun chipShape(): Shape = if (LocalLook.current == Look.Sand) CutCornerShape(8.dp) else RoundedCornerShape(10.dp)
+fun chipShape(): Shape = when (LocalLook.current) {
+    Look.Sand -> CutCornerShape(8.dp)
+    Look.Grouped -> RoundedCornerShape(8.dp)
+    else -> RoundedCornerShape(8.dp)
+}
 
 @Composable
 fun chipColors() = FilterChipDefaults.filterChipColors(
@@ -74,6 +78,13 @@ fun FamilyCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.(
                 .padding(6.dp),
             content = content,
         )
+    } else if (LocalLook.current == Look.Grouped) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = c.surfaceContainerLow),
+            shape = RoundedCornerShape(14.dp),
+            modifier = modifier,
+            content = content,
+        )
     } else {
         Card(
             colors = CardDefaults.cardColors(containerColor = Color.Transparent),
@@ -89,7 +100,7 @@ fun FamilyCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.(
 @Composable
 fun AppHeader() {
     val look = LocalLook.current
-    if (look == Look.Navy) {
+    if (look != Look.Sand) {
         Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).height(64.dp), contentAlignment = Alignment.Center) {
             Text("سجل العائلة", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.onBackground)
         }

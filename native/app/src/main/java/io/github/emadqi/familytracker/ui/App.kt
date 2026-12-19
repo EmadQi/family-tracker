@@ -86,7 +86,7 @@ private enum class Tab(val label: String, val icon: Int) { Entry("اليوم", R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FamilyApp(store: FamilyStore, space: String = Family.MINE, theme: String = "auto", look: String = "navy") {
+fun FamilyApp(store: FamilyStore, space: String = Family.MINE, theme: String = "auto", look: String = "grouped") {
     val dark = when (theme) { "light" -> false; "dark" -> true; else -> isSystemInDarkTheme() }
     FamilyTheme(dark = dark, look = Look.of(look)) {
         val state by store.state.collectAsStateWithLifecycle()

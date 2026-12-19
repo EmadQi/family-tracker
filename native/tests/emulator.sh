@@ -63,8 +63,8 @@ done
 [ $ok = 1 ] || fail "منبّه التذكير ما رجع بعد التحديث"
 echo "✓ المنبّه رجع بعد التحديث"
 
-step "صور الشكلين (كحلي ورملي) نهاري وليلي (في test-output)"
-for look in navy sand; do
+step "صور الشكلين (قوائم مجمّعة ورملي) نهاري وليلي (في test-output)"
+for look in grouped sand; do
 for mode in no yes; do
   adb shell "run-as $PKG sh -c 'mkdir -p shared_prefs; echo \"<map><string name=\\\"look\\\">$look</string></map>\" > shared_prefs/settings.xml'"
   adb shell cmd uimode night $mode

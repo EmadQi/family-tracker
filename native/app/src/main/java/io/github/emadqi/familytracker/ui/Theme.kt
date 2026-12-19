@@ -19,17 +19,17 @@ import androidx.compose.ui.unit.LayoutDirection
 import io.github.emadqi.familytracker.R
 
 /**
- * الشكلان اللي اعتمدهما عماد (19 ديسمبر): كحلي ورمادي، ورملي مزخرف.
+ * الشكلان اللي اعتمدهما عماد (19 ديسمبر): قوائم مجمّعة (الافتراضي)، ورملي مزخرف. الكحلي انشال.
  * الألوان كلها من Radix Colors الجاهزة (`Palettes.kt`) بدون تعديل باليد، وتقرأها الشاشات من
  * `MaterialTheme.colorScheme` فقط. لا تحط لون باليد.
  */
 enum class Look(val key: String, val label: String) {
-    Navy("navy", "كحلي ورمادي"), Sand("sand", "رملي مزخرف");
+    Grouped("grouped", "قوائم مجمّعة"), Sand("sand", "رملي مزخرف");
 
-    companion object { fun of(key: String) = entries.firstOrNull { it.key == key } ?: Navy }
+    companion object { fun of(key: String) = entries.firstOrNull { it.key == key } ?: Grouped }
 }
 
-val LocalLook = staticCompositionLocalOf { Look.Navy }
+val LocalLook = staticCompositionLocalOf { Look.Grouped }
 val LocalDark = staticCompositionLocalOf { false }
 
 /** خط ثمانية الرسمي (ملفات OTF من `native/fonts/thmanyah`) داخل التطبيق: ما ينزل من أي سيرفر. */
@@ -72,11 +72,14 @@ private fun scheme(dark: Boolean, n: List<Color>, a: List<Color>, e: List<Color>
     )
 }
 
-private val NavyLightScheme = scheme(false, Slate, Indigo, Red, primary = Indigo[11], container = Indigo[3], onContainer = Indigo[11])
-// الليلي كحلي غامق (من درجات Indigo الليلية)، مو أسود
-private val NavyDarkScheme = scheme(true, IndigoDark, IndigoDark, RedDark, primary = IndigoDark[8], container = IndigoDark[4], onContainer = IndigoDark[11])
 private val SandLightScheme = scheme(false, Sand, Bronze, Red, primary = Bronze[8], container = Bronze[3], onContainer = Bronze[11])
 private val SandDarkScheme = scheme(true, BronzeDark, BronzeDark, RedDark, primary = BronzeDark[8], container = BronzeDark[4], onContainer = BronzeDark[11])
+
+// قوائم مجمّعة: خلفية الرمادي الدرجة 2 والألواح الدرجة 1 (نهاري)، والليلي ألواح أفتح من الخلفية
+private val GroupedLightScheme = scheme(false, Slate, Iris, Red, primary = Iris[8], container = Iris[3], onContainer = Iris[11])
+    .copy(background = Slate[1], surface = Slate[1], surfaceContainerLow = Slate[0])
+private val GroupedDarkScheme = scheme(true, SlateDark, IrisDark, RedDark, primary = IrisDark[8], container = IrisDark[4], onContainer = IrisDark[11])
+    .copy(surfaceContainerLow = SlateDark[2])
 
 private fun typography(look: Look): Typography {
     val t = Typography()
@@ -94,10 +97,10 @@ private fun typography(look: Look): Typography {
 
 /** نهاري وليلي، وشكل كحلي أو رملي، وكل الشاشات من اليمين لليسار. */
 @Composable
-fun FamilyTheme(dark: Boolean = isSystemInDarkTheme(), look: Look = Look.Navy, content: @Composable () -> Unit) {
+fun FamilyTheme(dark: Boolean = isSystemInDarkTheme(), look: Look = Look.Grouped, content: @Composable () -> Unit) {
     val colors = when (look) {
-        Look.Navy -> if (dark) NavyDarkScheme else NavyLightScheme
         Look.Sand -> if (dark) SandDarkScheme else SandLightScheme
+        Look.Grouped -> if (dark) GroupedDarkScheme else GroupedLightScheme
     }
     MaterialTheme(colorScheme = colors, typography = typography(look)) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl, LocalLook provides look, LocalDark provides dark, content = content)
