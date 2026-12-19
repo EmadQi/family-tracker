@@ -6,7 +6,7 @@ plugins {
 }
 
 // رقم النسخة: APP_VERSION + عدد الـ commits (VERSION_CODE من GitHub Actions)، فيزيد دائمًا ويتثبت فوق القديم
-val appVersion = "0.17"
+val appVersion = "0.18"
 val code = (System.getenv("VERSION_CODE") ?: "1").toInt()
 
 android {
@@ -36,8 +36,16 @@ android {
     }
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release")
+        }
+        // نفس نسخة release (R8 يصغّر الكود) لكن بتوقيع debug: للتأكد في المحاكي إن التصغير ما كسر شي. ما تنشر أبدًا.
+        create("smoke") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
         }
     }
     compileOptions {

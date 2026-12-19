@@ -86,4 +86,21 @@ done
 done
 adb shell cmd uimode night no
 
+if [ -f "$DIR/family-tracker-minified.apk" ]; then
+  step "النسخة المصغّرة (R8): تثبيت وفتح، وما فيه طيحة (Room يحمّل كلاساته بالاسم)"
+  adb uninstall $PKG >/dev/null 2>&1 || true
+  adb install -r -g "$DIR/family-tracker-minified.apk"
+  adb logcat -c || true
+  adb shell am start -n $PKG/.MainActivity >/dev/null
+  sleep 10
+  adb exec-out screencap -p > "$OUT/minified.png" || true
+  adb logcat -d > "$OUT/minified-logcat.txt" 2>/dev/null || true
+  if grep -E "FATAL EXCEPTION|ClassNotFoundException|NoSuchMethodError" "$OUT/minified-logcat.txt" | grep -q .; then
+    grep -B2 -A25 -E "FATAL EXCEPTION|ClassNotFoundException|NoSuchMethodError" "$OUT/minified-logcat.txt" | head -80
+    fail "النسخة المصغّرة طاحت: أضف قاعدة -keep في native/app/proguard-rules.pro"
+  fi
+  adb shell pidof $PKG >/dev/null || fail "النسخة المصغّرة ما اشتغلت (التطبيق مو شغال)"
+  echo "✓ النسخة المصغّرة تفتح وتشتغل"
+fi
+
 echo; echo "✅ كل اختبارات المحاكي نجحت"

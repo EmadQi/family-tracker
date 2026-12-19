@@ -56,6 +56,8 @@ jobs:
       - name: الفحص الشامل (XML والخصوصية والبناء والاختبارات)
         working-directory: .
         run: bash scripts/check.sh
+      - name: نسخة R8 المصغّرة للتجربة على المحاكي (توقيع debug، ما تنشر)
+        run: ./gradlew --no-daemon assembleSmoke
       - name: بناء النسخة الموقّعة
         if: env.KEYSTORE_FILE != ''
         env:
@@ -66,6 +68,7 @@ jobs:
           mkdir -p ../out
           cp app/build/outputs/apk/debug/app-debug.apk ../out/family-tracker-debug.apk
           cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk ../out/family-tracker-tests.apk
+          cp app/build/outputs/apk/smoke/app-smoke.apk ../out/family-tracker-minified.apk
           # ملفات تجربة الاستيراد على الجوال (بيانات تجريبية، مو حقيقية)
           gunzip -c app/src/test/resources/demo.json.gz > ../out/تجربة-العائلة-التجريبية.json
           cp app/src/test/resources/locked.json ../out/تجربة-مقفول-بكلمة-سر.json
