@@ -63,7 +63,6 @@ object Summaries {
         val trend: List<Pair<String, List<Int>>>,
         val compare: List<Analytics.Compare>,
         /** للشهري: لكل يوم في الشهر، مين كان مريض. */
-        val calendar: Map<String, List<Member>>,
         val indicators: List<Item>,
     )
 
@@ -83,15 +82,6 @@ object Summaries {
             }
         }.sortedByDescending { it.period.start }
         val monthCounts = scope.map { Analytics.countByMonth(all(it)) }
-        val calendar = LinkedHashMap<String, List<Member>>()
-        if (p.mode == Mode.MONTH) {
-            val sets = scope.map { it to all(it).toHashSet() }
-            var day = LocalDate.parse("${p.month}-01")
-            while (day.toString().startsWith(p.month)) {
-                calendar[day.toString()] = sets.filter { day.toString() in it.second }.map { it.first }
-                day = day.plusDays(1)
-            }
-        }
         return Illness(
             calDays = daysOf(from, to),
             totalDays = scope.sumOf { Analytics.filterRange(all(it), from, to).size },
@@ -102,7 +92,6 @@ object Summaries {
             topMonths = Analytics.sickMonths(idx, scope.map { it.id }, from, to),
             trend = trendMonths(p, d, today).map { ym -> ym to monthCounts.map { it[ym] ?: 0 } },
             compare = Analytics.compareMembers(idx, d.members, from, to, gap).sortedByDescending { it.sickDays },
-            calendar = calendar,
             indicators = d.items.filter { it.sickIndicator },
         )
     }
@@ -140,7 +129,6 @@ object Summaries {
         val memberHobbies: List<Pair<Member, Analytics.Stats?>>,
         val hobbies: Analytics.Stats?,
         /** للشهري: فعاليات كل يوم. */
-        val calendar: Map<String, List<String>>,
     )
 
     private fun strings(v: kotlinx.serialization.json.JsonElement?): List<String> =
@@ -169,7 +157,6 @@ object Summaries {
             trend = trendMonths(p, d, today).map { it to (monthly[it] ?: 0) },
             memberHobbies = scope.map { m -> m to Analytics.itemStats(d, listOf(m.id), from, to)["hobbies"] },
             hobbies = hobStats,
-            calendar = if (p.mode == Mode.MONTH) byDate.filterKeys { it.startsWith(p.month) } else emptyMap(),
         )
     }
 

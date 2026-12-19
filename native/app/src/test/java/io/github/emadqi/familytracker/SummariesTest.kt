@@ -88,9 +88,9 @@ class SummariesTest {
                 "longest" to il.longest, "prevDays" to il.prevDays, "topMonths" to il.topMonths,
                 "trend" to il.trend.map { listOf(it.first, it.second) },
                 "compare" to il.compare.map { mapOf("member" to it.member.id, "sickDays" to it.sickDays, "periods" to it.periods, "longest" to it.longest) },
-                "calendar" to if (mode == Mode.MONTH) il.calendar.mapValues { e -> e.value.map { it.id } } else null,
             ))
-            assertEquals("ملخص المرض: $at", g(c["illness"]), ours)
+            // التقويم انشال من التطبيق (طلب عماد 19 ديسمبر)، فما نقارنه
+            assertEquals("ملخص المرض: $at", (g(c["illness"]) as Map<*, *>).filterKeys { it != "calendar" }, ours)
 
             val f = Summaries.fun_(d, scope, pick, today)
             val gf = c["fun"]!!.jsonObject
@@ -103,9 +103,9 @@ class SummariesTest {
                 "attendance" to f.attendance.map { mapOf("member" to it.member.id, "total" to it.total, "missed" to it.missed) },
                 "trend" to f.trend.map { listOf(it.first, it.second) },
                 "memberHobbies" to f.memberHobbies.map { listOf(it.first.id, it.second) },
-                "hobbies" to f.hobbies, "calendar" to f.calendar,
+                "hobbies" to f.hobbies,
             ))
-            val gfun = (g(gf) as Map<*, *>).filterKeys { it != "topEvent" && it != "topHobby" }
+            val gfun = (g(gf) as Map<*, *>).filterKeys { it != "topEvent" && it != "topHobby" && it != "calendar" }
             assertEquals("ملخص الفعاليات: $at", gfun, oursFun)
 
             for ((key, summary, skip) in listOf(Triple("actIllness", "illness", emptySet()), Triple("actFun", "fun", Summaries.FUN_SKIP), Triple("actGeneral", "general", emptySet()))) {

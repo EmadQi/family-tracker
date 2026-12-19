@@ -90,9 +90,11 @@ class SummaryScreenTest {
         ui.onNodeWithText("حالة مرض").assertExists()
         ui.onNodeWithText("أطول حالة (يوم)").assertExists()
 
-        // الضغط على يوم في التقويم يفتحه في «اليوم» مع الفرد
-        tag("ill-cal-$month-01").performClick()
-        // «day-title» داخل زر، فيبان في الشجرة غير المدموجة بس
+        // التقويم انشال (طلب عماد 19 ديسمبر): ما فيه تحديد للأيام في الملخص
+        ui.onNodeWithTag("sum-ill-calendar").assertDoesNotExist()
+
+        // الضغط على حالة مرض يفتح أول يوم فيها في «اليوم» مع الفرد
+        tag("sum-period-row").performClick()
         ui.waitUntil(10_000) { ui.onAllNodesWithTag("day-title", useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         ui.onNodeWithText(showLong("$month-01")).assertExists()
         val end = System.currentTimeMillis() + 10_000
@@ -138,6 +140,5 @@ class SummaryScreenTest {
         waitText("كل الفترة")
         tag("ill-trend-$month").performClick()
         waitText(showMonth(month))
-        tag("sum-ill-calendar")
     }
 }

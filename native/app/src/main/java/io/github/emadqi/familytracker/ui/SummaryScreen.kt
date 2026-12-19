@@ -320,54 +320,6 @@ private fun Trend(months: List<Pair<String, List<Pair<Int, Color>>>>, u: SumUi, 
     }
 }
 
-/** لون خلفية اليوم ولون رقمه في التقويم: من ألوان النظام نفسها (مو باليد)، نهاري وليلي. */
-private class DayColors(val bg: Color, val fg: Color)
-@Composable
-private fun dayColors(sick: Boolean): DayColors {
-    val c = MaterialTheme.colorScheme
-    val dark = c.background.luminance() < 0.5f
-    // الليلي: «الحاوية» في Material غامقة وما تبان، فنستخدم اللون الأساسي الفاتح برقم غامق
-    return when {
-        sick && !dark -> DayColors(c.errorContainer, c.onErrorContainer)
-        sick -> DayColors(c.error, c.onError)
-        !dark -> DayColors(c.primaryContainer, c.onPrimaryContainer)
-        else -> DayColors(c.primary, c.onPrimary)
-    }
-}
-
-/** تقويم الشهر (calendarHtml): الأسبوع يبدأ السبت، والأيام الجاية مقفلة. */
-@Composable
-private fun Calendar(month: String, tag: String, cell: @Composable (date: String) -> Pair<DayColors?, @Composable () -> Unit>, onDay: (String) -> Unit) {
-    val first = LocalDate.parse("$month-01")
-    val lead = (first.dayOfWeek.value + 1) % 7 // السبت = 0
-    val n = first.lengthOfMonth()
-    val today = LocalDate.now().toString()
-    Column(Modifier.testTag(tag), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Row { listOf("س", "ح", "ن", "ث", "ر", "خ", "ج").forEach { Text(it, Modifier.weight(1f), textAlign = TextAlign.Center, style = MaterialTheme.typography.labelMedium) } }
-        val cells = List(lead) { null } + (1..n).map { "$month-${it.toString().padStart(2, '0')}" }
-        cells.chunked(7).forEach { week ->
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                week.forEach { iso ->
-                    if (iso == null) Spacer(Modifier.weight(1f)) else {
-                    val (bg, inner) = cell(iso)
-                    Column(
-                        Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(8.dp))
-                            .background(bg?.bg ?: MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                            .clickable(enabled = iso <= today) { onDay(iso) }.testTag("$tag-$iso"),
-                        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
-                    ) {
-                        Text(iso.substring(8).toInt().toString(), fontWeight = if (iso == today || bg != null) FontWeight.Bold else FontWeight.Normal,
-                            color = bg?.fg ?: if (iso > today) MaterialTheme.colorScheme.outline else Color.Unspecified, style = MaterialTheme.typography.labelLarge)
-                        inner()
-                    }
-                    }
-                }
-                repeat(7 - week.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
-    }
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Legend(d: FamilyData, scope: List<Member>) {
@@ -378,11 +330,6 @@ private fun Legend(d: FamilyData, scope: List<Member>) {
             }
         }
     }
-}
-
-@Composable
-private fun Dots(colors: List<Color>) = Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-    colors.take(5).forEach { Box(Modifier.size(5.dp).clip(CircleShape).background(it)) }
 }
 
 // ---------- ملخص المرض ----------
@@ -401,15 +348,6 @@ private fun IllnessSummary(d: FamilyData, u: SumUi, onUi: (SumUi.() -> SumUi) ->
         k4,
     )
     Hint("🤒 يوم المرض = يوم سُجّل فيه للفرد أي عنصر عليه «علامة مرض»: ${s.indicators.joinToString("، ") { it.name }.ifEmpty { "لا يوجد" }}. الأدوية والفيتامينات لا تُحتسب.")
-
-    if (u.mode == Mode.MONTH) SumCard("تقويم ${showMonth(u.month)}", "sum-ill-calendar") {
-        val sick = dayColors(sick = true)
-        Calendar(u.month, "ill-cal", cell = { iso ->
-            val who = s.calendar[iso].orEmpty()
-            (if (who.isNotEmpty()) sick else null) to { if (!single && who.isNotEmpty()) Dots(who.map { colorOf(d, it.id) }) }
-        }, onDay = { iso -> onOpenDay(iso, if (single) scope[0].id else s.calendar[iso]?.firstOrNull()?.id) })
-        if (!single) Legend(d, scope)
-    }
 
     SumCard("أيام المرض شهريًا", "sum-ill-trend") {
         if (u.mode == Mode.MONTH) Hint("آخر 12 شهرًا. اضغط أي شهر لفتحه.")
@@ -477,13 +415,6 @@ private fun FunSummary(d: FamilyData, u: SumUi, onUi: (SumUi.() -> SumUi) -> Uni
         Triple(f.topEvent ?: "—", "أكثر فعالية", null),
         Triple(f.topHobby ?: "—", "أكثر هواية${if (single) " لـ ${scope[0].name}" else ""}", null),
     )
-    if (u.mode == Mode.MONTH) SumCard("تقويم الفعاليات — ${showMonth(u.month)}", "sum-fun-calendar") {
-        val bg = dayColors(sick = false)
-        Calendar(u.month, "fun-cal", cell = { iso ->
-            val v = f.calendar[iso].orEmpty()
-            (if (v.isNotEmpty()) bg else null) to { if (v.isNotEmpty()) Text(v.take(3).joinToString("") { iconOf(it).ifEmpty { "•" } }, style = MaterialTheme.typography.labelSmall, maxLines = 1) }
-        }, onDay = { onOpenDay(it, null) })
-    }
     SumCard("الفعاليات العائلية شهريًا", "sum-fun-trend") {
         if (u.mode == Mode.MONTH) Hint("آخر 12 شهرًا. اضغط أي شهر لفتحه.")
         Trend(f.trend.map { (ym, n) -> ym to listOf(n to funColor) }, u, onUi, "fun-trend")
