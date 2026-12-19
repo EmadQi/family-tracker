@@ -280,7 +280,7 @@ private fun Bars(top: List<Analytics.Count>, limit: Int, color: Color = Material
     t.forEach { x ->
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable { onClick(x.value) } else Modifier)) {
-            Text(if (keepEmoji) label(x.value) else plain(label(x.value)), modifier = Modifier.width(120.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (keepEmoji) HobbyLabel(label(x.value), modifier = Modifier.width(120.dp)) else Text(plain(label(x.value)), modifier = Modifier.width(120.dp), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Box(Modifier.weight(1f).height(10.dp).clip(RoundedCornerShape(5.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
                 Box(Modifier.fillMaxWidth(x.n.toFloat() / max).fillMaxHeight().clip(RoundedCornerShape(5.dp)).background(color))
             }
@@ -460,7 +460,15 @@ private fun FunSummary(d: FamilyData, u: SumUi, onUi: (SumUi.() -> SumUi) -> Uni
                     if (s != null) Hint(daysWord(s.count))
                 }
                 if (s == null) Hint("لا توجد هوايات مسجّلة")
-                else Text(s.top.take(6).joinToString("  ") { "${iconOf(it.value).ifEmpty { it.value }} ${it.n}" })
+                else androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    s.top.take(6).forEach { t ->
+                        val ic = hobbyIcon(t.value)
+                        if (ic != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            androidx.compose.foundation.Image(androidx.compose.ui.res.painterResource(ic.first), contentDescription = ic.second, modifier = Modifier.size(20.dp))
+                            Text("${t.n}")
+                        } else Text("${iconOf(t.value).ifEmpty { t.value }} ${t.n}")
+                    }
+                }
             }
         }
     }

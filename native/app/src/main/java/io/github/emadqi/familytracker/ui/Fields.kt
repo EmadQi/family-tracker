@@ -111,7 +111,7 @@ fun Field(
                     FilterChip(shape = chipShape(), colors = chipColors(), selected = o in chosen,
                         // الضغطة الثانية على نفس الخيار تلغيه. الحساب داخل الحفظ من آخر قيمة محفوظة.
                         onClick = { onToggle(o) },
-                        label = { Text(if (item.id == "hobbies") o else plain(o)) },
+                        label = { if (item.id == "hobbies") HobbyLabel(o) else Text(plain(o)) },
                     )
                 }
                 FilterChip(shape = chipShape(), colors = chipColors(), selected = false, onClick = onAddOption, label = { Text("＋ إضافة") }, modifier = Modifier.testTag("$tag-add"))
