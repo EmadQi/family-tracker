@@ -59,8 +59,8 @@ class EntryScreenTest {
     private fun tag(t: String): SemanticsNodeInteraction = ui.onNodeWithTag(t, useUnmergedTree = false).performScrollTo()
     private fun text(t: String): SemanticsNodeInteraction = ui.onNodeWithText(t).performScrollTo()
     /** القائمة اللي تطلع من تحت: نفتحها من صف الحقل، ونختار الأزرار، وبعدها «تم». */
-    private fun openSheet(id: String) { tag("field-$id-row").performClick(); ui.waitUntilAtLeastOneExists(hasTestTag("field-$id-done"), 5_000) }
-    private fun opt(id: String, o: String): SemanticsNodeInteraction = ui.onNodeWithTag("field-$id-opt-$o")
+    private fun openSheet(id: String) { tag("field-$id-row").performClick(); ui.waitUntilAtLeastOneExists(hasTestTag("field-$id-done"), 5_000); ui.waitForIdle(); Thread.sleep(400) }
+    private fun opt(id: String, o: String): SemanticsNodeInteraction { ui.waitUntilAtLeastOneExists(hasTestTag("field-$id-opt-$o"), 5_000); ui.waitForIdle(); return ui.onNodeWithTag("field-$id-opt-$o") }
     private fun closeSheet(id: String) { ui.onNodeWithTag("field-$id-done").performClick(); ui.waitUntilDoesNotExist(hasTestTag("field-$id-done"), 5_000) }
     private fun choose(id: String, o: String) { openSheet(id); opt(id, o).performClick(); closeSheet(id) }
 
