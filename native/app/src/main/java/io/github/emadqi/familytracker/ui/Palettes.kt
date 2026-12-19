@@ -9,11 +9,23 @@ val Slate = listOf(
 val SlateDark = listOf(
     Color(0xFF111113), Color(0xFF18191B), Color(0xFF212225), Color(0xFF272A2D), Color(0xFF2E3135), Color(0xFF363A3F), Color(0xFF43484E), Color(0xFF5A6169), Color(0xFF696E77), Color(0xFF777B84), Color(0xFFB0B4BA), Color(0xFFEDEEF0)
 )
-val Iris = listOf(
-    Color(0xFFFDFDFF), Color(0xFFF8F8FF), Color(0xFFF0F1FE), Color(0xFFE6E7FF), Color(0xFFDADCFF), Color(0xFFCBCDFF), Color(0xFFB8BAF8), Color(0xFF9B9EF0), Color(0xFF5B5BD6), Color(0xFF5151CD), Color(0xFF5753C6), Color(0xFF272962)
+val Indigo = listOf(
+    Color(0xFFFDFDFE), Color(0xFFF7F9FF), Color(0xFFEDF2FE), Color(0xFFE1E9FF), Color(0xFFD2DEFF), Color(0xFFC1D0FF), Color(0xFFABBDF9), Color(0xFF8DA4EF), Color(0xFF3E63DD), Color(0xFF3358D4), Color(0xFF3A5BC7), Color(0xFF1F2D5C)
 )
-val IrisDark = listOf(
-    Color(0xFF13131E), Color(0xFF171625), Color(0xFF202248), Color(0xFF262A65), Color(0xFF303374), Color(0xFF3D3E82), Color(0xFF4A4A95), Color(0xFF5958B1), Color(0xFF5B5BD6), Color(0xFF6E6ADE), Color(0xFFB1A9FF), Color(0xFFE0DFFE)
+val IndigoDark = listOf(
+    Color(0xFF11131F), Color(0xFF141726), Color(0xFF182449), Color(0xFF1D2E62), Color(0xFF253974), Color(0xFF304384), Color(0xFF3A4F97), Color(0xFF435DB1), Color(0xFF3E63DD), Color(0xFF5472E4), Color(0xFF9EB1FF), Color(0xFFD6E1FF)
+)
+val Sand = listOf(
+    Color(0xFFFDFDFC), Color(0xFFF9F9F8), Color(0xFFF1F0EF), Color(0xFFE9E8E6), Color(0xFFE2E1DE), Color(0xFFDAD9D6), Color(0xFFCFCECA), Color(0xFFBCBBB5), Color(0xFF8D8D86), Color(0xFF82827C), Color(0xFF63635E), Color(0xFF21201C)
+)
+val SandDark = listOf(
+    Color(0xFF111110), Color(0xFF191918), Color(0xFF222221), Color(0xFF2A2A28), Color(0xFF31312E), Color(0xFF3B3A37), Color(0xFF494844), Color(0xFF62605B), Color(0xFF6F6D66), Color(0xFF7C7B74), Color(0xFFB5B3AD), Color(0xFFEEEEEC)
+)
+val Bronze = listOf(
+    Color(0xFFFDFCFC), Color(0xFFFDF7F5), Color(0xFFF6EDEA), Color(0xFFEFE4DF), Color(0xFFE7D9D3), Color(0xFFDFCDC5), Color(0xFFD3BCB3), Color(0xFFC2A499), Color(0xFFA18072), Color(0xFF957468), Color(0xFF7D5E54), Color(0xFF43302B)
+)
+val BronzeDark = listOf(
+    Color(0xFF141110), Color(0xFF1C1917), Color(0xFF262220), Color(0xFF302A27), Color(0xFF3B3330), Color(0xFF493E3A), Color(0xFF5A4C47), Color(0xFF6F5F58), Color(0xFFA18072), Color(0xFFAE8C7E), Color(0xFFD4B3A5), Color(0xFFEDE0D9)
 )
 val Red = listOf(
     Color(0xFFFFFCFC), Color(0xFFFFF7F7), Color(0xFFFEEBEC), Color(0xFFFFDBDC), Color(0xFFFFCDCE), Color(0xFFFDBDBE), Color(0xFFF4A9AA), Color(0xFFEB8E90), Color(0xFFE5484D), Color(0xFFDC3E42), Color(0xFFCE2C31), Color(0xFF641723)

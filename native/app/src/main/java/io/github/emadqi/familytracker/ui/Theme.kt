@@ -19,10 +19,17 @@ import androidx.compose.ui.unit.LayoutDirection
 import io.github.emadqi.familytracker.R
 
 /**
- * الشكل المعتمد (19 ديسمبر، «قوائم مجمّعة»): رمادي مزرق وبنفسجي هادئ، وأقسام كمجموعات صفوف.
+ * الشكلان اللي اعتمدهما عماد (19 ديسمبر): كحلي ورمادي، ورملي مزخرف.
  * الألوان كلها من Radix Colors الجاهزة (`Palettes.kt`) بدون تعديل باليد، وتقرأها الشاشات من
  * `MaterialTheme.colorScheme` فقط. لا تحط لون باليد.
  */
+enum class Look(val key: String, val label: String) {
+    Navy("navy", "كحلي ورمادي"), Sand("sand", "رملي مزخرف");
+
+    companion object { fun of(key: String) = entries.firstOrNull { it.key == key } ?: Navy }
+}
+
+val LocalLook = staticCompositionLocalOf { Look.Navy }
 val LocalDark = staticCompositionLocalOf { false }
 
 /** خط ثمانية الرسمي (ملفات OTF من `native/fonts/thmanyah`) داخل التطبيق: ما ينزل من أي سيرفر. */
@@ -49,7 +56,7 @@ private fun scheme(dark: Boolean, n: List<Color>, a: List<Color>, e: List<Color>
         background = n[0], onBackground = n[11], surface = n[0], onSurface = n[11],
         surfaceVariant = n[3], onSurfaceVariant = n[10], outline = n[7], outlineVariant = n[5],
         inverseSurface = n[11], inverseOnSurface = n[1], inversePrimary = a[8],
-        surfaceContainerLowest = n[0], surfaceContainerLow = n[2], surfaceContainer = n[2],
+        surfaceContainerLowest = n[0], surfaceContainerLow = n[1], surfaceContainer = n[2],
         surfaceContainerHigh = n[3], surfaceContainerHighest = n[4], surfaceDim = n[0], surfaceBright = n[4],
     ) else lightColorScheme(
         primary = primary, onPrimary = onPrimary,
@@ -57,33 +64,42 @@ private fun scheme(dark: Boolean, n: List<Color>, a: List<Color>, e: List<Color>
         secondary = n[10], onSecondary = Color.White, secondaryContainer = n[4], onSecondaryContainer = n[11],
         tertiary = a[10], onTertiary = Color.White, tertiaryContainer = a[3], onTertiaryContainer = a[11],
         error = e[8], onError = Color.White, errorContainer = e[2], onErrorContainer = e[10],
-        background = n[1], onBackground = n[11], surface = n[1], onSurface = n[11],
+        background = n[0], onBackground = n[11], surface = n[0], onSurface = n[11],
         surfaceVariant = n[2], onSurfaceVariant = n[10], outline = n[7], outlineVariant = n[5],
         inverseSurface = n[11], inverseOnSurface = n[1], inversePrimary = a[8],
-        surfaceContainerLowest = n[0], surfaceContainerLow = n[0], surfaceContainer = n[2],
+        surfaceContainerLowest = n[0], surfaceContainerLow = n[1], surfaceContainer = n[2],
         surfaceContainerHigh = n[3], surfaceContainerHighest = n[4], surfaceDim = n[3], surfaceBright = n[0],
     )
 }
 
-private val LightScheme = scheme(false, Slate, Iris, Red, primary = Iris[8], container = Iris[3], onContainer = Iris[11])
-private val DarkScheme = scheme(true, SlateDark, IrisDark, RedDark, primary = IrisDark[8], container = IrisDark[4], onContainer = IrisDark[11])
+private val NavyLightScheme = scheme(false, Slate, Indigo, Red, primary = Indigo[11], container = Indigo[3], onContainer = Indigo[11])
+// الليلي كحلي غامق (من درجات Indigo الليلية)، مو أسود
+private val NavyDarkScheme = scheme(true, IndigoDark, IndigoDark, RedDark, primary = IndigoDark[8], container = IndigoDark[4], onContainer = IndigoDark[11])
+private val SandLightScheme = scheme(false, Sand, Bronze, Red, primary = Bronze[8], container = Bronze[3], onContainer = Bronze[11])
+private val SandDarkScheme = scheme(true, BronzeDark, BronzeDark, RedDark, primary = BronzeDark[8], container = BronzeDark[4], onContainer = BronzeDark[11])
 
-private fun typography(): Typography {
+private fun typography(look: Look): Typography {
     val t = Typography()
     fun body(s: TextStyle) = s.copy(fontFamily = ThmanyahSans)
+    // الرملي: العناوين بخط ثمانية سيريف ديسبلاي، والكحلي: كل شي سانس
+    fun head(s: TextStyle) = if (look == Look.Sand) s.copy(fontFamily = ThmanyahDisplay, fontWeight = FontWeight.Bold) else body(s)
     return Typography(
-        displayLarge = body(t.displayLarge), displayMedium = body(t.displayMedium), displaySmall = body(t.displaySmall),
-        headlineLarge = body(t.headlineLarge), headlineMedium = body(t.headlineMedium), headlineSmall = body(t.headlineSmall),
-        titleLarge = body(t.titleLarge), titleMedium = body(t.titleMedium), titleSmall = body(t.titleSmall),
+        displayLarge = head(t.displayLarge), displayMedium = head(t.displayMedium), displaySmall = head(t.displaySmall),
+        headlineLarge = head(t.headlineLarge), headlineMedium = head(t.headlineMedium), headlineSmall = head(t.headlineSmall),
+        titleLarge = head(t.titleLarge), titleMedium = head(t.titleMedium), titleSmall = body(t.titleSmall),
         bodyLarge = body(t.bodyLarge), bodyMedium = body(t.bodyMedium), bodySmall = body(t.bodySmall),
         labelLarge = body(t.labelLarge), labelMedium = body(t.labelMedium), labelSmall = body(t.labelSmall),
     )
 }
 
-/** نهاري وليلي، وكل الشاشات من اليمين لليسار. */
+/** نهاري وليلي، وشكل كحلي أو رملي، وكل الشاشات من اليمين لليسار. */
 @Composable
-fun FamilyTheme(dark: Boolean = isSystemInDarkTheme(), content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = if (dark) DarkScheme else LightScheme, typography = typography()) {
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl, LocalDark provides dark, content = content)
+fun FamilyTheme(dark: Boolean = isSystemInDarkTheme(), look: Look = Look.Navy, content: @Composable () -> Unit) {
+    val colors = when (look) {
+        Look.Navy -> if (dark) NavyDarkScheme else NavyLightScheme
+        Look.Sand -> if (dark) SandDarkScheme else SandLightScheme
+    }
+    MaterialTheme(colorScheme = colors, typography = typography(look)) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl, LocalLook provides look, LocalDark provides dark, content = content)
     }
 }

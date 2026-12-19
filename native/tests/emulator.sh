@@ -38,7 +38,7 @@ instrument() { # يشغّل اختبارات ويتأكد إنها نجحت
   fi
 }
 
-step "اختبارات الحفظ والاستيراد وشاشة اليوم والمرحلة 2 والتذكير والملخص (StoreTest و ImportScreenTest و EntryScreenTest و Phase2Test و ReminderTest و SummaryScreenTest)"
+step "اختبارات الحفظ والاستيراد وشاشة اليوم والمرحلة 2 والتذكير والملخص (StoreTest و ImportScreenTest و EntryScreenTest و Phase2Test و ReminderTest و SummaryScreenTest و LookTest)"
 instrument all -e notClass $PKG.KillTest,$PKG.ReminderUpdate
 
 step "قتل التطبيق: نحفظ (استيراد وتعديلات صغيرة)، نوقفه إجباريًا، ونفتح من جديد"
@@ -63,13 +63,15 @@ done
 [ $ok = 1 ] || fail "منبّه التذكير ما رجع بعد التحديث"
 echo "✓ المنبّه رجع بعد التحديث"
 
-step "صور الشكل نهاري وليلي (في test-output)"
+step "صور الشكلين (كحلي ورملي) نهاري وليلي (في test-output)"
+for look in navy sand; do
 for mode in no yes; do
+  adb shell "run-as $PKG sh -c 'mkdir -p shared_prefs; echo \"<map><string name=\\\"look\\\">$look</string></map>\" > shared_prefs/settings.xml'"
   adb shell cmd uimode night $mode
   adb shell am force-stop $PKG
   adb shell am start -n $PKG/.MainActivity >/dev/null
   sleep 5
-  name=$([ $mode = no ] && echo light || echo dark)
+  name=$look-$([ $mode = no ] && echo light || echo dark)
   adb exec-out screencap -p > "$OUT/$name.png"
   echo "✓ $name.png"
   # باقي التبويبات (الشريط تحت فيه 4 من اليمين: اليوم، الملخص، المشاركة، الإعدادات)
@@ -80,6 +82,7 @@ for mode in no yes; do
   adb exec-out screencap -p > "$OUT/$name-share.png"
   adb shell input tap $((W / 8)) $((H - H / 16)); sleep 2
   adb exec-out screencap -p > "$OUT/$name-settings.png"
+done
 done
 adb shell cmd uimode night no
 
