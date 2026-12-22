@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.core.view.WindowCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -36,8 +37,8 @@ class FixesTest {
     }
     @After fun tearDown() { scenario?.close(); TestFiles.wipe() }
 
-    private fun open(action: String? = null) {
-        scenario = ActivityScenario.launch(Intent(app, MainActivity::class.java).apply { action?.let { setAction(it) } })
+    private fun open() {
+        scenario = ActivityScenario.launch(MainActivity::class.java)
         ui.waitUntilAtLeastOneExists(hasTestTag("tab-entry"), 15_000)
     }
     private fun until(what: String, ok: () -> Boolean) {
@@ -48,8 +49,16 @@ class FixesTest {
 
     /** اختصار الأيقونة والتطبيق مقفول: كان يفتح «اليوم» بدل المطلوب. */
     @Test fun shortcutOpensItsTabOnColdStart() {
-        open(MainActivity.ACTION_SHARE)
-        ui.waitUntilAtLeastOneExists(hasTestTag("backup-status"), 10_000)
+        // startActivity مثل الجوال: ActivityScenario يتعرّف على الشاشة من نفس الطلب، والتطبيق يغيّره بعد ما يقراه
+        val monitor = InstrumentationRegistry.getInstrumentation().addMonitor(MainActivity::class.java.name, null, false)
+        app.startActivity(Intent(app, MainActivity::class.java).setAction(MainActivity.ACTION_SHARE).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK))
+        val activity = InstrumentationRegistry.getInstrumentation().waitForMonitorWithTimeout(monitor, 15_000)
+        try {
+            ui.waitUntilAtLeastOneExists(hasTestTag("backup-status"), 15_000)
+        } finally {
+            activity?.let { a -> a.runOnUiThread { a.finish() } }
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync()
+        }
     }
 
     /** كتب ملاحظة وانتقل لأمس على طول قبل ما تنحفظ: تنحفظ في اليوم اللي انكتبت فيه. */
