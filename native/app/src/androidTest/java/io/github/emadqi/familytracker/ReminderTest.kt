@@ -126,6 +126,8 @@ class ReminderTest {
         ui.onNodeWithTag("tab-settings").performClick()
         ui.onNodeWithTag("reminder-on").performScrollTo().performClick()
         until(what = "التذكير ما اشتغل") { Reminders.config(app).on }
+        // الإعداد ينحفظ قبل ما ترسم الشاشة باقي البطاقة: ننتظر الزر نفسه
+        ui.waitUntilAtLeastOneExists(hasTestTag("reminder-test"), 10_000)
         ui.onNodeWithTag("reminder-test").performScrollTo().performClick()
         until(what = "التنبيه التجريبي ما طلع") { notifications().isNotEmpty() }
         assertEquals("حان وقت تسجيل يوم العائلة", notifications().first().notification.extras.getCharSequence("android.text").toString())
