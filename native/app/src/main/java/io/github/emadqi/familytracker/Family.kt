@@ -40,6 +40,9 @@ object Family {
     /** حجم الخط: 100 أو 115 أو 130 (نسبة مئوية فوق حجم النظام) */
     private val _fontScale = MutableStateFlow(100)
     val fontScale: StateFlow<Int> = _fontScale.asStateFlow()
+    /** إخفاء المحتوى في «التطبيقات الأخيرة»: مقفول افتراضيًا، والمستخدم يشغّله من الإعدادات */
+    private val _hideRecents = MutableStateFlow(false)
+    val hideRecents: StateFlow<Boolean> = _hideRecents.asStateFlow()
     @Volatile private var started = false
     /** فيه عائلة تجريبية محمّلة؟ (الشاشة تراقبه، عشان يتحدّث بعد التحميل والمسح) */
     private val _demoExists = MutableStateFlow(false)
@@ -59,6 +62,7 @@ object Family {
         val first = p.getLong("backup_first", 0L).takeIf { it > 0L } ?: System.currentTimeMillis().also { p.edit().putLong("backup_first", it).commit() }
         _backup.value = Backup(p.getLong("backup_at", 0L), p.getBoolean("backup_remind", true), p.getLong("backup_snooze", 0L), first)
         _fontScale.value = p.getInt("font_scale", 100).takeIf { it in FONT_SCALES } ?: 100
+        _hideRecents.value = p.getBoolean("hide_recents", false)
         started = true
     }
 
@@ -76,6 +80,10 @@ object Family {
     fun setBackupRemind(c: Context, on: Boolean) {
         prefs(c).edit().putBoolean("backup_remind", on).commit()
         _backup.value = _backup.value.copy(remind = on)
+    }
+    fun setHideRecents(c: Context, on: Boolean) {
+        prefs(c).edit().putBoolean("hide_recents", on).commit()
+        _hideRecents.value = on
     }
     fun setFontScale(c: Context, pct: Int) {
         val v = pct.takeIf { it in FONT_SCALES } ?: 100
@@ -176,5 +184,6 @@ object Family {
         _look.value = "grouped"
         _backup.value = Backup()
         _fontScale.value = 100
+        _hideRecents.value = false
     }
 }

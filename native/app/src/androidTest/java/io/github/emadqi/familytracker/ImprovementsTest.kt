@@ -109,6 +109,28 @@ class ImprovementsTest {
         assertFalse(prefs.getInt("font_scale", 0) == 130)
     }
 
+    /** الإخفاء مقفول افتراضيًا، والزر يحفظه، ويبقى بعد إعادة الفتح، والتصوير مسموح في الحالتين (أندرويد 13+). */
+    @Test fun hideInRecentsIsOptionalAndSaved() {
+        fun secure(): Boolean {
+            var on = false
+            scenario!!.onActivity { on = it.window.attributes.flags and android.view.WindowManager.LayoutParams.FLAG_SECURE != 0 }
+            return on
+        }
+        seed(); open()
+        assertFalse(Family.hideRecents.value)
+        ui.onNodeWithTag("tab-settings").performClick()
+        ui.onNodeWithTag("hide-recents").performScrollTo().performClick()
+        ui.waitUntil(5_000) { prefs.getBoolean("hide_recents", false) }
+        ui.waitForIdle()
+        assertFalse(secure())
+        scenario?.close(); Family.resetForTests(); open()
+        assertTrue(Family.hideRecents.value)
+        ui.onNodeWithTag("tab-settings").performClick()
+        ui.onNodeWithTag("hide-recents").performScrollTo().performClick()
+        ui.waitUntil(5_000) { !prefs.getBoolean("hide_recents", true) }
+        assertFalse(secure())
+    }
+
     @Test fun settingsGroupTitlesAndSleepPreset() {
         val me = seed(); open()
         ui.onNodeWithTag("tab-settings").performClick()

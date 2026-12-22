@@ -1,10 +1,13 @@
 package io.github.emadqi.familytracker
 
 import android.content.Intent
+import android.os.Build
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -18,8 +21,11 @@ class MainActivity : ComponentActivity() {
         Reminders.createChannel(this)
         // أول فتح بعد تحديث التطبيق: نتأكد إن منبّه التذكير محطوط
         Thread { runCatching { Reminders.run(applicationContext) } }.start()
+        applyPrivacy(Family.hideRecents.value)
         opened(intent)
         setContent {
+            val hide by Family.hideRecents.collectAsState()
+            LaunchedEffect(hide) { applyPrivacy(hide) }
             val space by Family.space.collectAsState()
             val theme by Family.theme.collectAsState()
             val look by Family.look.collectAsState()
@@ -27,6 +33,16 @@ class MainActivity : ComponentActivity() {
             // كل مساحة لها شاشتها: لما تتبدّل المساحة تبدأ الشاشة من جديد ببياناتها
             key(space) { FamilyApp(Family.store(this, space), space, theme, look, fontScale) }
         }
+    }
+
+    /**
+     * إخفاء المحتوى في «التطبيقات الأخيرة». أندرويد 13 وأحدث: يخفيه هناك بس، والتصوير يبقى مسموح.
+     * الأقدم ما فيه إلا FLAG_SECURE، وهو يمنع التصوير كذلك (والإعدادات توضّح هذا للمستخدم).
+     */
+    private fun applyPrivacy(hide: Boolean) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(!hide)
+        else if (hide) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 
     companion object {

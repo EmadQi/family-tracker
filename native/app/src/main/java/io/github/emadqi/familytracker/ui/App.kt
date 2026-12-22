@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -315,6 +316,9 @@ fun FamilyApp(store: FamilyStore, space: String = Family.MINE, theme: String = "
                             ThemeCard(theme) { Family.setTheme(context, it) }
                             FontScaleCard(fontScale) { Family.setFontScale(context, it) }
                             LookCard(look) { Family.setLook(context, it) }
+                            GroupTitle("الخصوصية")
+                            val hideRecents by Family.hideRecents.collectAsState()
+                            PrivacyCard(hideRecents) { Family.setHideRecents(context, it) }
                             GroupTitle("الملاحظات")
                             FeedbackCard { if (!openFeedback(context, version)) say("تعذّر فتح النموذج") }
                         },
