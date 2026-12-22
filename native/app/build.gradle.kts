@@ -6,7 +6,7 @@ plugins {
 }
 
 // رقم النسخة: APP_VERSION + عدد الـ commits (VERSION_CODE من GitHub Actions)، فيزيد دائمًا ويتثبت فوق القديم
-val appVersion = "0.19"
+val appVersion = "0.20"
 val code = (System.getenv("VERSION_CODE") ?: "1").toInt()
 
 android {

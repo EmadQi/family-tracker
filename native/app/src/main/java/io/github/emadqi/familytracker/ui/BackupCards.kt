@@ -31,7 +31,7 @@ fun backupStatus(days: Int?): String = when (days) {
     null -> "لم تحفظ نسخة احتياطية بعد."
     0 -> "آخر نسخة: اليوم."
     1 -> "آخر نسخة: أمس."
-    else -> "آخر نسخة: قبل $days يومًا."
+    else -> "آخر نسخة: قبل ${daysWord(days)}."
 }
 
 /** بطاقة التنبيه في «اليوم» لما يمرّ وقت طويل بدون نسخة احتياطية. */
@@ -42,8 +42,8 @@ fun BackupBanner(days: Int?, onSave: () -> Unit, onLater: () -> Unit) {
         modifier = Modifier.fillMaxWidth().testTag("backup-banner"),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(if (days == null) "لم تحفظ نسخة احتياطية بعد" else "لم تحفظ نسخة احتياطية منذ $days يومًا", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
-            Text("بياناتك على هذا الجوال فقط. لو ضاع الجوال أو انمسح التطبيق تضيع معه.", style = MaterialTheme.typography.bodyMedium)
+            Text(if (days == null) "لم تحفظ نسخة احتياطية بعد" else "لم تحفظ نسخة احتياطية منذ ${daysWord(days)}", fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleSmall)
+            Text("بياناتك على هذا الجوال فقط. إذا ضاع الجوال أو حُذف التطبيق، ضاعت معه.", style = MaterialTheme.typography.bodyMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onSave, modifier = Modifier.testTag("backup-save")) { Text("احفظ نسخة الآن") }
                 OutlinedButton(onClick = onLater, modifier = Modifier.testTag("backup-later")) { Text("ذكّرني لاحقًا") }

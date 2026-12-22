@@ -1,6 +1,8 @@
 package io.github.emadqi.familytracker.ui
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -148,7 +150,8 @@ private fun ChoiceRow(item: Item, value: JsonElement?, onAddOption: () -> Unit, 
         ModalBottomSheet(onDismissRequest = { open = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Label(item)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                // القائمة الطويلة أو الخط الكبير: الأزرار تنزلق، و«تم» يبقى ظاهر
+                FlowRow(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     shown.forEach { o ->
                         FilterChip(shape = chipShape(), colors = chipColors(), selected = o in chosen,
                             // الضغطة الثانية على نفس الخيار تلغيه. الحساب داخل الحفظ من آخر قيمة محفوظة.
@@ -222,7 +225,7 @@ private fun TimeRangeField(item: Item, value: JsonObject?, onChange: (JsonElemen
         OutlinedButton(
             onClick = { onChange(range("22:00", "06:00")) },
             modifier = Modifier.testTag("field-${item.id}-start"),
-        ) { Text("تحديد وقت ${item.name}") }
+        ) { Text("تحديد وقت ${plain(item.name)}") }
         // أوقات شائعة: ضغطة وحدة تحدد النوم والاستيقاظ
         Hint("أو اختر وقتًا شائعًا:")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -240,7 +243,7 @@ private fun TimeRangeField(item: Item, value: JsonObject?, onChange: (JsonElemen
         TimeBox("وقت الاستيقاظ", to, Modifier.weight(1f).testTag("field-${item.id}-to")) { editing = "to" }
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text("مدة ${item.name}: ${duration(Analytics.rangeMinutes(from, to))}", modifier = Modifier.weight(1f).testTag("field-${item.id}-total"), fontWeight = FontWeight.Bold)
+        Text("مدة ${plain(item.name)}: ${duration(Analytics.rangeMinutes(from, to))}", modifier = Modifier.weight(1f).testTag("field-${item.id}-total"), fontWeight = FontWeight.Bold)
         TextButton(onClick = { onChange(null) }, modifier = Modifier.testTag("field-${item.id}-clear")) { Text("مسح") }
     }
     editing?.let { part ->

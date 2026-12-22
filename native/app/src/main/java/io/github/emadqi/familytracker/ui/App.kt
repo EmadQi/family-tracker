@@ -64,6 +64,7 @@ import io.github.emadqi.familytracker.data.Codec
 import io.github.emadqi.familytracker.data.Crypto
 import io.github.emadqi.familytracker.data.FamilyData
 import io.github.emadqi.familytracker.data.FamilyStore
+import io.github.emadqi.familytracker.data.TodayLogic
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -85,6 +86,9 @@ private sealed interface ImportStep {
 }
 
 private enum class Tab(val label: String, val icon: Int) { Entry("اليوم", R.drawable.ic_today), Summary("الملخص", R.drawable.ic_summary), Share("المشاركة", R.drawable.ic_share), Settings("الإعدادات", R.drawable.ic_settings) }
+
+/** حفظ إعداد التذكير بالدور (واحد بعد الثاني). */
+private val REMINDER_IO = Dispatchers.IO.limitedParallelism(1)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -112,17 +116,34 @@ fun FamilyApp(store: FamilyStore, space: String = Family.MINE, theme: String = "
 
         // الضغط على تنبيه التذكير: تسجيل اليوم
         val openToday by Family.openToday.collectAsStateWithLifecycle()
-        var handledOpen by rememberSaveable { mutableStateOf(Family.openToday.value) }
         val wantTab by Family.wantTab.collectAsStateWithLifecycle()
-        var handledTab by rememberSaveable { mutableStateOf(Family.wantTab.value.first) }
-        LaunchedEffect(wantTab) {
-            if (wantTab.first != handledTab) {
-                handledTab = wantTab.first
+        // «انفتح الطلب؟» في Family مو في الشاشة: لو انفتح التطبيق من الاختصار نفسه، الطلب يوصل قبل ما تنرسم الشاشة
+        LaunchedEffect(wantTab, space) {
+            if (space == Family.MINE && wantTab.first != Family.handledTab) {
+                Family.handledTab = wantTab.first
                 Tab.entries.firstOrNull { it.name.lowercase() == wantTab.second }?.let { tab = it }
             }
         }
-        LaunchedEffect(openToday) {
-            if (openToday != handledOpen) { handledOpen = openToday; tab = Tab.Entry; date = LocalDate.now().toString() }
+        LaunchedEffect(openToday, space) {
+            if (space == Family.MINE && openToday != Family.handledOpen) { Family.handledOpen = openToday; tab = Tab.Entry; date = LocalDate.now().toString() }
+        }
+
+        // التطبيق بقي مفتوح من أمس: لو كان على «اليوم»، ينتقل ليوم اليوم الجديد (وإلا ينسجّل في تاريخ أمس)
+        var seenToday by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
+        LifecycleResumeEffect(Unit) {
+            val now = LocalDate.now().toString()
+            date = TodayLogic.rollDate(date, seenToday, now); seenToday = now
+            onPauseOrDispose {}
+        }
+
+        // ساعة الجوال والبطارية فوق: فاتحة على الترويسة الغامقة (الليلي، والرملي في الحالتين)
+        val view = androidx.compose.ui.platform.LocalView.current
+        androidx.compose.runtime.SideEffect {
+            (view.context as? android.app.Activity)?.window?.let { w ->
+                val bars = androidx.core.view.WindowCompat.getInsetsController(w, view)
+                bars.isAppearanceLightStatusBars = !dark && Look.of(look) != Look.Sand
+                bars.isAppearanceLightNavigationBars = !dark
+            }
         }
 
         // التذكير: الإعداد في أندرويد، ونقراه من جديد لما يرجع المستخدم للتطبيق (يمكن غيّر التنبيهات من الإعدادات)
@@ -134,8 +155,10 @@ fun FamilyApp(store: FamilyStore, space: String = Family.MINE, theme: String = "
         // الأيام المعبّاة تتحدّث بعد كل حفظ: نقراها من جديد لما تنفتح الإعدادات
         LaunchedEffect(tab) { if (tab == Tab.Settings) reminders = readReminders() }
         fun setReminders(on: Boolean? = null, times: List<String>? = null, days: List<Int>? = null) {
+            // الشاشة تتحدّث على طول، والحفظ بالترتيب: ضغطتين سريعتين على يومين ما تضيع منها وحدة
+            reminders = reminders.copy(on = on ?: reminders.on, times = times ?: reminders.times, days = days?.toSet() ?: reminders.days)
             scope.launch {
-                val ok = withContext(Dispatchers.IO) {
+                val ok = withContext(REMINDER_IO) {
                     runCatching { Reminders.update(context, on, times, days, Family.filledDays(Family.store(context).state.value.data)) }.isSuccess
                 }
                 if (!ok) snack.showSnackbar("تعذّر حفظ إعداد التذكير، حاول مرة أخرى")
@@ -201,7 +224,7 @@ fun FamilyApp(store: FamilyStore, space: String = Family.MINE, theme: String = "
             containerColor = MaterialTheme.colorScheme.background,
         ) { pad ->
             Column(
-                Modifier.fillMaxSize().padding(pad).verticalScroll(rememberScrollState()).padding(16.dp),
+                Modifier.fillMaxSize().padding(pad).verticalScroll(androidx.compose.runtime.key(tab, date) { rememberScrollState() }).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (space == Family.DEMO) DemoBanner { Family.setSpace(context, Family.MINE) }
@@ -214,24 +237,28 @@ fun FamilyApp(store: FamilyStore, space: String = Family.MINE, theme: String = "
                         if (!Export.share(context, "family-tracker-${LocalDate.now()}.json", text)) say("تعذّرت المشاركة")
                     },
                 )
-                if (state.status == FamilyStore.Status.Loading) { Text("جارٍ التحميل…"); return@Column }
+                if (state.status == FamilyStore.Status.Loading) Text("جارٍ التحميل…") else {
                 val d = state.data
                 if (tab == Tab.Entry && space == Family.MINE && enabled &&
                     BackupPolicy.due(nowMs, backup.lastAt, backup.snoozeUntil, backup.remind, !d.isEmpty, backup.firstSeen)) {
                     BackupBanner(BackupPolicy.daysSince(nowMs, backup.lastAt) ?: BackupPolicy.daysSince(nowMs, backup.firstSeen), onSave = { tab = Tab.Share }, onLater = { Family.snoozeBackup(context, snoozeUntil()) })
                 }
                 when (tab) {
-                    Tab.Entry -> EntryScreen(
-                        d, date, onDate = { date = it }, enabled = enabled,
+                    Tab.Entry -> {
+                      // اليوم وقت الرسم، مو وقت الحفظ: كتابة ما انحفظت بعد تنحفظ في يومها حتى لو انتقل المستخدم ليوم ثاني
+                      val day = date
+                      EntryScreen(
+                        d, day, onDate = { date = it }, enabled = enabled,
                         act = EntryActions(
-                            setEntry = { owner, itemId, v -> save { store.setEntry(owner, date, itemId, v) } },
-                            toggle = { owner, itemId, o -> save { store.toggleEntry(owner, date, itemId, o) } },
-                            addOption = { owner, itemId, name -> save { store.addOption(itemId, name, owner, date) } },
+                            setEntry = { owner, itemId, v -> save { store.setEntry(owner, day, itemId, v) } },
+                            toggle = { owner, itemId, o -> save { store.toggleEntry(owner, day, itemId, o) } },
+                            addOption = { owner, itemId, name -> save { store.addOption(itemId, name, owner, day) } },
                             pickMember = { id -> save { store.setCurrentMember(id) } },
                             addMember = { name -> save { store.addMember(name) } },
                             gotoSettings = { tab = Tab.Settings },
                         ),
-                    )
+                      )
+                    }
                     Tab.Summary -> SummaryScreen(
                         d, sum, onUi = { sum = it },
                         // الضغط على يوم في الملخص يفتحه في «اليوم» (ومع الفرد لو معروف)
@@ -327,6 +354,7 @@ fun FamilyApp(store: FamilyStore, space: String = Family.MINE, theme: String = "
                         onDelete = { id -> save { store.deleteMember(id) } },
                     )
                 }
+            } // else
             }
         }
 

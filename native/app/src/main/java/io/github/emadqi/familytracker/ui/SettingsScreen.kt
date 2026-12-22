@@ -75,7 +75,7 @@ fun SettingsScreen(
         AlertDialog(
             onDismissRequest = { deleting = null },
             title = { Text("حذف \"${m.name}\" وكل سجلاته؟") },
-            text = { Text("لا يمكن التراجع عن الحذف. لو تحتاج سجلاته، صدّر نسخة احتياطية قبل الحذف.") },
+            text = { Text("لا يمكن التراجع عن الحذف. إذا كنت تحتاج سجلاته، فصدّر نسخة احتياطية قبل الحذف.") },
             confirmButton = {
                 TextButton(onClick = { onDelete(m.id); deleting = null }, modifier = Modifier.testTag("delete-ok")) {
                     Text("حذف", color = MaterialTheme.colorScheme.error)
@@ -99,6 +99,9 @@ private fun MemberRow(m: Member, index: Int, enabled: Boolean, onRename: (String
     LaunchedEffect(m.name) { name = m.name }
     val focus = LocalFocusManager.current
     fun commit() { if (name.isNotBlank() && name.trim() != m.name) onRename(name) else name = m.name }
+    // لو انتقل لتبويب ثاني وهو يكتب: الاسم الجديد ينحفظ وما يضيع
+    val leave by androidx.compose.runtime.rememberUpdatedState { if (name.isNotBlank() && name.trim() != m.name) onRename(name) }
+    androidx.compose.runtime.DisposableEffect(Unit) { onDispose { leave() } }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             value = name, onValueChange = { name = it.take(60) }, singleLine = true, enabled = enabled,

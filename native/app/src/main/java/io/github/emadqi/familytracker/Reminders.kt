@@ -132,8 +132,11 @@ object Reminders {
         if (exact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi) else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
     }
 
-    /** المنبّه المؤجّل وصل: نعرض التنبيه لو اليوم لسه ما انعبّى. */
-    fun snoozeFired(c: Context) { if (!todayFilled(c)) show(c) }
+    /** المنبّه المؤجّل وصل: نعرض التنبيه لو التذكير شغّال واليوم لسه ما انعبّى. */
+    fun snoozeFired(c: Context) { if (config(c).on && !todayFilled(c)) show(c) }
+
+    /** يقفل التنبيه الظاهر. */
+    fun dismiss(c: Context) = NotificationManagerCompat.from(c).cancel(NOTIFICATION_ID)
 
     fun createChannel(c: Context) {
         c.getSystemService(NotificationManager::class.java).createNotificationChannel(

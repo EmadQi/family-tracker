@@ -1,6 +1,8 @@
 package io.github.emadqi.familytracker
 
+import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
@@ -14,6 +16,15 @@ import androidx.compose.runtime.key
 import io.github.emadqi.familytracker.ui.FamilyApp
 
 class MainActivity : ComponentActivity() {
+    /** نوافذ أندرويد الجاهزة (التاريخ والساعة) بالعربي دائمًا، حتى لو لغة الجوال إنجليزي. والأرقام مثل باقي التطبيق (1 2 3). */
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(newBase)
+        applyOverrideConfiguration(Configuration().apply {
+            fontScale = 0f // 0 = يبقى حجم خط الجوال كما اختاره المستخدم
+            setLocale(java.util.Locale.forLanguageTag("ar-u-nu-latn"))
+        })
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

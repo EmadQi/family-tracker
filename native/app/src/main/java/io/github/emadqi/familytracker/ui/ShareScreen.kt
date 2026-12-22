@@ -45,7 +45,7 @@ fun ShareScreen(d: FamilyData, enabled: Boolean, backupDays: Int? = null, remind
         FamilyCard(modifier = Modifier.fillMaxWidth().testTag("export-card")) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("تصدير نسخة احتياطية", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Hint("ملف فيه بياناتك تحفظه عندك. تقدر تستورده في أي وقت، أو تنقله لجوال جديد. يوم العائلة ينصدّر دائمًا.")
+                Hint("ملف فيه بياناتك تحفظه عندك. يمكنك استيراده في أي وقت، أو نقله إلى جوال جديد. يوم العائلة يُصدَّر دائمًا.")
                 d.members.forEachIndexed { i, m ->
                     Row(
                         Modifier.fillMaxWidth().toggleable(m.id !in skip, role = Role.Checkbox) { on -> skip = if (on) skip - m.id else skip + m.id }

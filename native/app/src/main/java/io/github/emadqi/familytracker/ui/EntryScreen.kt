@@ -134,7 +134,7 @@ fun EntryScreen(d: FamilyData, date: String, onDate: (String) -> Unit, enabled: 
 
     adding?.let { (owner, item) ->
         NameDialog(
-            title = "خيار جديد في «${item.name}»",
+            title = "خيار جديد في «${plain(item.name)}»",
             label = "اسم الخيار",
             ok = "إضافة",
             onCancel = { adding = null },
@@ -267,7 +267,7 @@ private fun Recent(d: FamilyData, memberId: String, onDate: (String) -> Unit) {
     val dates = byDate.keys.sortedDescending().take(7)
     FamilyCard(modifier = Modifier.fillMaxWidth().testTag("recent")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (dates.isEmpty()) { Hint("لا توجد سجلات بعد."); return@Column }
+            if (dates.isEmpty()) Hint("لا توجد سجلات بعد.") else {
             val sick = Analytics.sickDays(d, memberId)
             dates.forEach { date ->
                 Column {
@@ -278,6 +278,7 @@ private fun Recent(d: FamilyData, memberId: String, onDate: (String) -> Unit) {
                     }
                 }
             }
+        } // else
         }
     }
 }
@@ -299,13 +300,13 @@ fun formatValue(it: Item, v: JsonElement, d: FamilyData): String = when (it.type
 private fun FirstMember(enabled: Boolean, onAdd: (String) -> Unit, onTryDemo: () -> Unit) {
     var name by remember { mutableStateOf("") }
     Column(Modifier.fillMaxWidth().padding(top = 24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("", style = MaterialTheme.typography.displayMedium)
         Text("ابدأ بإضافة نفسك", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
         Text("اكتب اسمك للبدء، ثم أضف بقية أفراد عائلتك من الإعدادات، وسجّل فعاليات العائلة وهوايات كل فرد وصحته ونومه.",
             textAlign = TextAlign.Center, color = MaterialTheme.colorScheme.onSurfaceVariant)
         OutlinedTextField(
-            value = name, onValueChange = { name = it }, singleLine = true, label = { Text("اسمك") },
+            value = name, onValueChange = { name = it.take(60) }, singleLine = true, label = { Text("اسمك") },
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = androidx.compose.foundation.text.KeyboardActions(onDone = { if (enabled && name.isNotBlank()) { onAdd(name); name = "" } }),
             modifier = Modifier.fillMaxWidth().testTag("first-name"),
         )
         Button(onClick = { onAdd(name); name = "" }, enabled = enabled && name.isNotBlank(), modifier = Modifier.fillMaxWidth().testTag("first-add")) { Text("إضافة") }

@@ -75,7 +75,7 @@ fun DemoCard(space: String, hasDemo: Boolean, onLoad: () -> Unit, onOpen: () -> 
         AlertDialog(
             onDismissRequest = { confirm = false },
             title = { Text("مسح العائلة التجريبية؟") },
-            text = { Text("تُمسح العائلة التجريبية فقط، وبياناتك تبقى كما هي. تقدر تحمّلها مرة ثانية في أي وقت.") },
+            text = { Text("تُمسح العائلة التجريبية فقط، وبياناتك تبقى كما هي. يمكنك تحميلها مرة أخرى في أي وقت.") },
             confirmButton = { TextButton(onClick = { confirm = false; onDelete() }, modifier = Modifier.testTag("demo-delete-ok")) { Text("مسح", color = MaterialTheme.colorScheme.error) } },
             dismissButton = { TextButton(onClick = { confirm = false }) { Text("إلغاء") } },
         )
@@ -141,7 +141,7 @@ fun UndoCard(time: String, enabled: Boolean, onRestore: () -> Unit, onDelete: ()
     var ask by remember { mutableStateOf<String?>(null) }
     PlainCard("undo-card") {
         Title("نسخة تلقائية")
-        Hint("أخذنا نسخة من بياناتك قبل آخر «استبدال الكل» ($time). تقدر ترجع لها إذا ما كان الاستيراد صحيحًا.")
+        Hint("أخذنا نسخة من بياناتك قبل آخر «استبدال الكل» ($time). يمكنك الرجوع إليها إذا لم يكن الاستيراد صحيحًا.")
         Button(onClick = { ask = "restore" }, enabled = enabled, modifier = Modifier.fillMaxWidth().testTag("undo-restore")) { Text("استرجاع بياناتي") }
         OutlinedButton(onClick = { ask = "delete" }, enabled = enabled, modifier = Modifier.fillMaxWidth().testTag("undo-delete")) { Text("حذف النسخة") }
     }
@@ -149,7 +149,7 @@ fun UndoCard(time: String, enabled: Boolean, onRestore: () -> Unit, onDelete: ()
         AlertDialog(
             onDismissRequest = { ask = null },
             title = { Text(if (a == "restore") "استرجاع بياناتك من النسخة التلقائية؟" else "حذف النسخة التلقائية؟") },
-            text = { Text(if (a == "restore") "ترجع بياناتك كما كانت قبل آخر «استبدال الكل»، وأي تعديل بعدها يُلغى." else "لن تقدر بعدها تتراجع عن آخر «استبدال الكل».") },
+            text = { Text(if (a == "restore") "ترجع بياناتك كما كانت قبل آخر «استبدال الكل»، وأي تعديل بعدها يُلغى." else "لن يمكنك بعدها التراجع عن آخر «استبدال الكل».") },
             confirmButton = {
                 TextButton(onClick = { ask = null; if (a == "restore") onRestore() else onDelete() }, modifier = Modifier.testTag("undo-ok")) {
                     Text(if (a == "restore") "استرجاع" else "حذف")
@@ -190,8 +190,7 @@ fun ReminderCard(r: ReminderView, onTurn: (Boolean) -> Unit, onTimes: (List<Stri
         }
         if (!r.on) {
             Hint("تنبيه يومي في الوقت الذي تختاره، حتى لا يفوتك تسجيل يوم عائلتك.")
-            return@PlainCard
-        }
+        } else {
         times.forEachIndexed { i, t ->
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TimeBox("الوقت", t, Modifier.weight(1f).testTag("reminder-time-$i")) { editing = i }
@@ -225,6 +224,7 @@ fun ReminderCard(r: ReminderView, onTurn: (Boolean) -> Unit, onTimes: (List<Stri
         if (r.todayFilled) Text("✓ سجّلت يوم اليوم في بياناتك، لذلك لن يصلك تذكير اليوم.", style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.testTag("reminder-today-filled"))
         androidx.compose.material3.OutlinedButton(onClick = onTest, modifier = Modifier.fillMaxWidth().testTag("reminder-test")) { Text("جرّب التنبيه الآن") }
+    } // else
     }
     editing?.let { i ->
         val cur = times.getOrNull(i) ?: io.github.emadqi.familytracker.Reminders.DEFAULT_TIME

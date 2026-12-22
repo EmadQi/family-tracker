@@ -224,9 +224,9 @@ private fun Controls(d: FamilyData, u: SumUi, onUi: (SumUi) -> Unit, today: Loca
 @Composable
 private fun Kpis(vararg k: Triple<String, String, String?>) {
     k.toList().chunked(2).forEach { row ->
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Max)) {
             row.forEach { (big, label, small) ->
-                FamilyCard(modifier = Modifier.weight(1f).testTag("kpi")) {
+                FamilyCard(modifier = Modifier.weight(1f).fillMaxHeight().testTag("kpi")) {
                     Column(Modifier.padding(12.dp)) {
                         Text(big, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(label, style = MaterialTheme.typography.bodyMedium)
@@ -311,7 +311,7 @@ private fun IllnessSummary(d: FamilyData, u: SumUi, onUi: (SumUi.() -> SumUi) ->
     val today = LocalDate.now()
     val ongoing = s.periods.filter { LocalDate.parse(it.period.end) >= today.minusDays(1) }
     if (ongoing.isNotEmpty()) PlainCard("sum-ill-now") {
-        Text(if (ongoing.size == 1) "${ongoing[0].member.name} مريض الآن" else "مرضى الآن: " + ongoing.joinToString("، ") { it.member.name },
+        Text(if (ongoing.size == 1) "حالة مرض الآن: ${ongoing[0].member.name}" else "حالات مرض الآن: " + ongoing.joinToString("، ") { it.member.name },
             fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.error)
         ongoing.forEach { p ->
             val days = java.time.temporal.ChronoUnit.DAYS.between(LocalDate.parse(p.period.start), today).toInt() + 1
@@ -330,7 +330,7 @@ private fun IllnessSummary(d: FamilyData, u: SumUi, onUi: (SumUi.() -> SumUi) ->
         Triple("${s.periods.size}", "حالات مرض", if (s.periods.isNotEmpty()) "أطولها ${daysWord(s.longest)}" else null),
         k4,
     )
-    Hint("يوم المرض = يوم سُجّل فيه للفرد أي عنصر عليه «علامة مرض»: ${s.indicators.joinToString("، ") { it.name }.ifEmpty { "لا يوجد" }}. الأدوية والفيتامينات لا تُحتسب.")
+    Hint("يوم المرض = يوم سُجّل فيه للفرد أي عنصر عليه «علامة مرض»: ${s.indicators.joinToString("، ") { plain(it.name) }.ifEmpty { "لا يوجد" }}. الأدوية والفيتامينات لا تُحتسب.")
 
     SumCard("أيام المرض شهريًا", "sum-ill-trend") {
         if (u.mode == Mode.MONTH) Hint("آخر 12 شهرًا. اضغط أي شهر لفتحه.")
@@ -395,7 +395,7 @@ private fun FunSummary(d: FamilyData, u: SumUi, onUi: (SumUi.() -> SumUi) -> Uni
     Kpis(
         Triple("${f.totalEvents}", "فعالية عائلية", null),
         Triple("${f.events.size}", "يوم فيه فعالية", null),
-        Triple(f.topEvent ?: "—", "أكثر فعالية", null),
+        Triple(f.topEvent?.let { plain(it) } ?: "—", "أكثر فعالية", null),
         Triple(f.topHobby ?: "—", "أكثر هواية${if (single) " لـ ${scope[0].name}" else ""}", null),
     )
     SumCard("الفعاليات العائلية شهريًا", "sum-fun-trend") {

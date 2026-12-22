@@ -120,7 +120,11 @@ object Family {
     /** الضغط على تنبيه التذكير: يفتح تسجيل اليوم في بياناتك. */
     private val _openToday = MutableStateFlow(0)
     val openToday: StateFlow<Int> = _openToday.asStateFlow()
+    /** آخر طلب انفتح (في التطبيق كله، مو في الشاشة) */
+    var handledOpen = 0
+    var handledTab = 0
     fun requestToday(c: Context) {
+        Reminders.dismiss(c) // «سجّل الآن» زر داخل التنبيه، وأندرويد ما يقفل التنبيه معه لحاله
         if (_space.value != MINE) setSpace(c, MINE)
         _openToday.value++
     }

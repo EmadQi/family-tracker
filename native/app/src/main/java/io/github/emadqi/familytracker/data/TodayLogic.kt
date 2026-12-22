@@ -6,6 +6,9 @@ import java.time.temporal.TemporalAdjusters
 
 /** حسابات شاشة «اليوم»: الأسبوع، وتقدّم الأقسام، والنسخ من أمس. كلها بدون واجهة عشان تنختبر على الجهاز. */
 object TodayLogic {
+    /** لو تغيّر اليوم والشاشة كانت على «اليوم» القديم، تنتقل لليوم الجديد. لو المستخدم فاتح يوم ثاني يبقى عليه. */
+    fun rollDate(date: String, seenToday: String, now: String): String = if (date == seenToday) now else date
+
     /** أيام الأسبوع اللي فيه التاريخ، من السبت للجمعة (بداية الأسبوع عندنا السبت). */
     fun weekOf(date: LocalDate): List<LocalDate> {
         val start = date.with(TemporalAdjusters.previousOrSame(DayOfWeek.SATURDAY))

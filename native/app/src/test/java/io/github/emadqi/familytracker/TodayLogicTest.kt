@@ -32,6 +32,15 @@ class TodayLogicTest {
     private fun data(vararg e: Entry) = FamilyData(listOf(me), sections, items, e.toList(), "m1")
     private fun e(owner: String, date: String, item: String, v: String = "x") = Entry(owner, date, item, JsonPrimitive(v))
 
+    @Test fun openAppMovesToNewDay() {
+        // بقي مفتوح من أمس على «اليوم»: ينتقل
+        assertEquals("2026-12-22", TodayLogic.rollDate("2026-12-21", "2026-12-21", "2026-12-22"))
+        // فاتح يوم قديم بنفسه: يبقى عليه
+        assertEquals("2026-12-10", TodayLogic.rollDate("2026-12-10", "2026-12-21", "2026-12-22"))
+        // نفس اليوم: ما يتغيّر شي
+        assertEquals("2026-12-22", TodayLogic.rollDate("2026-12-22", "2026-12-22", "2026-12-22"))
+    }
+
     @Test fun weekStartsOnSaturdayAndHasSevenDays() {
         // الجمعة 25 ديسمبر 2026 آخر يوم في الأسبوع، والسبت 19 أوله
         val w = TodayLogic.weekOf(LocalDate.parse("2026-12-25"))
