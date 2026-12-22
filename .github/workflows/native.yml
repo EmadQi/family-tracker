@@ -1,6 +1,7 @@
 # التطبيق الأصلي (Kotlin و Jetpack Compose) في مجلد native.
 # مع كل رفع: يبني APK، ويشغّل اختبارات الملفات، ويختبر الحفظ والاستيراد على محاكي أندرويد 15 و17.
-# الملف للتجربة من صفحة Actions بس (ما ينزل في Releases لين يوم التبديل).
+# مع كل رفع لـ main: ينشر النسخة الموقّعة في Releases. باقي الفروع: الملف في صفحة Actions بس.
+# الأدوات مثبّتة على commit محدد لأن مفتاح التوقيع يمر في هذا الملف.
 name: التطبيق الأصلي
 on:
   push:
@@ -22,10 +23,10 @@ jobs:
       run:
         working-directory: native
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/setup-java@v6
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: 21
@@ -78,12 +79,12 @@ jobs:
           fi
           ls -l ../out
       - if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native-unit-tests
           path: native/app/build/reports/tests
           retention-days: 7
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native-apk
           path: out
@@ -99,8 +100,8 @@ jobs:
       matrix:
         api: ["35", "37.0"]
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: native-apk
           path: apk
@@ -119,7 +120,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot
           script: bash native/tests/emulator.sh apk
       - if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: native-test-output-${{ matrix.api }}
           path: test-output
@@ -133,7 +134,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: native-apk
       - name: رفع الملف
