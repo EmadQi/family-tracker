@@ -7,7 +7,6 @@ native/app/src/test/resources/
 native/app/src/androidTest/assets/
 native/tests/test-output/
 .claude/skills/
-design-proposals/
 icons/
 fonts/
 android/
