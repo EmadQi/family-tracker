@@ -86,11 +86,16 @@ class EntryActions(
     val gotoSettings: () -> Unit,
 )
 
-/** شاشة «اليوم»: يوم العائلة، ثم يوم كل فرد، ثم آخر السجلات. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** شاشة «اليوم»: أول فرد لو ما فيه أفراد، وإلا يوم العائلة والأفراد. */
 @Composable
 fun EntryScreen(d: FamilyData, date: String, onDate: (String) -> Unit, enabled: Boolean, act: EntryActions) {
-    if (d.members.isEmpty()) { FirstMember(enabled, act.addMember, act.gotoSettings); return }
+    if (d.members.isEmpty()) FirstMember(enabled, act.addMember, act.gotoSettings) else DayScreen(d, date, onDate, enabled, act)
+}
+
+/** يوم العائلة، ثم يوم كل فرد، ثم آخر السجلات. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DayScreen(d: FamilyData, date: String, onDate: (String) -> Unit, enabled: Boolean, act: EntryActions) {
     val today = LocalDate.now().toString()
     val m = d.members.firstOrNull { it.id == d.currentMemberId } ?: d.members.first()
     var adding by remember { mutableStateOf<Pair<String, Item>?>(null) } // (لمين، العنصر)
@@ -247,8 +252,7 @@ private fun WeekStrip(d: FamilyData, memberId: String, date: String, today: Stri
 @Composable
 private fun DayProgress(d: FamilyData, memberId: String, date: String) {
     val (done, total) = TodayLogic.progress(d, memberId, date)
-    if (total == 0) return
-    FamilyCard(modifier = Modifier.fillMaxWidth().testTag("day-progress")) {
+    if (total > 0) FamilyCard(modifier = Modifier.fillMaxWidth().testTag("day-progress")) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("$done من $total أقسام مسجّلة", fontWeight = FontWeight.Bold)

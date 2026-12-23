@@ -235,8 +235,13 @@ private fun TimeRangeField(item: Item, value: JsonObject?, onChange: (JsonElemen
                     modifier = Modifier.testTag("field-${item.id}-preset-${a.take(2)}"))
             }
         }
-        return
-    }
+    } else RangeSet(item, from, to, onChange)
+}
+
+/** وقت محدد: الصندوقان والمدة والمسح ونافذة الساعة. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun RangeSet(item: Item, from: String, to: String, onChange: (JsonElement?) -> Unit) {
     var editing by remember { mutableStateOf<String?>(null) } // "from" أو "to"
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         TimeBox("وقت النوم", from, Modifier.weight(1f).testTag("field-${item.id}-from")) { editing = "from" }

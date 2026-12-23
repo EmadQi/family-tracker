@@ -140,10 +140,12 @@ private class Computed(
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SummaryScreen(d: FamilyData, u: SumUi, onUi: (SumUi) -> Unit, onOpenDay: (date: String, memberId: String?) -> Unit) {
-    if (d.members.isEmpty()) {
-        PlainCard("summary-empty") { Hint("أضف أفرادًا وسجّل بيانات أولًا.") }
-        return
-    }
+    if (d.members.isEmpty()) PlainCard("summary-empty") { Hint("أضف أفرادًا وسجّل بيانات أولًا.") } else SummaryBody(d, u, onUi, onOpenDay)
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SummaryBody(d: FamilyData, u: SumUi, onUi: (SumUi) -> Unit, onOpenDay: (date: String, memberId: String?) -> Unit) {
     val today = LocalDate.now()
     val scope = if (u.member == null) d.members else d.members.filter { it.id == u.member }.ifEmpty { d.members }
     val single = scope.size == 1 && u.member != null
@@ -500,9 +502,8 @@ private fun Big(value: String, label: String) = Row(verticalAlignment = Alignmen
 @Composable
 private fun Spark(cell: Summaries.Cell, u: SumUi, onUi: (SumUi.() -> SumUi) -> Unit) {
     val max = cell.spark.maxOfOrNull { it.second } ?: 0.0
-    if (max <= 0.0) return
     val color = MaterialTheme.colorScheme.primary.copy(alpha = 0.7f)
-    Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
+    if (max > 0.0) Row(Modifier.fillMaxWidth().height(44.dp), horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.Bottom) {
         cell.spark.forEach { (m, v) ->
             val sel = u.mode == Mode.MONTH && m == u.month
             Column(Modifier.weight(1f).fillMaxHeight().clickable { onUi { copy(mode = Mode.MONTH, month = m) } }, horizontalAlignment = Alignment.CenterHorizontally) {

@@ -193,6 +193,19 @@ class EntryScreenTest {
         ui.onNodeWithText("• هوايات اليوم: ⚽ كرة قدم").assertExists()
     }
 
+    /** إغلاق الشاشة بعد أول فرد والتنقل، مرات كثيرة: Compose كان يطيح أحيانًا وقت الإغلاق (23 ديسمبر). */
+    @Test fun closingAfterFirstMemberNeverCrashes() {
+        repeat(15) {
+            scenario?.close(); TestFiles.wipe(); open()
+            addFirst("ليان")
+            disk { it.members.size == 1 }
+            tag("day-prev").performClick()
+            ui.waitUntilAtLeastOneExists(hasTestTag("day-today"), 5_000)
+            tag("day-today").performClick()
+            ui.waitForIdle()
+        }
+    }
+
     @Test fun membersAddRenameDeleteAndPick() {
         open()
         addFirst("ليان")

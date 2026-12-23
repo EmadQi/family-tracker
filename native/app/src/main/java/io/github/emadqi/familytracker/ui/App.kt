@@ -402,8 +402,7 @@ fun FamilyApp(store: FamilyStore, space: String = Family.MINE, theme: String = "
 /** الشريط الأحمر: يبقى ظاهر لين ينحل الحفظ (ما يختفي بعد ثواني). */
 @Composable
 private fun SaveBar(state: FamilyStore.State, onRetry: () -> Unit, onBackup: () -> Unit) {
-    if (state.status != FamilyStore.Status.SaveFailed && state.status != FamilyStore.Status.Corrupt) return
-    Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().testTag("savebar")) {
+    if (state.status == FamilyStore.Status.SaveFailed || state.status == FamilyStore.Status.Corrupt) Surface(color = MaterialTheme.colorScheme.errorContainer, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().testTag("savebar")) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(state.error.orEmpty(), color = MaterialTheme.colorScheme.onErrorContainer, fontWeight = FontWeight.Bold)
             if (state.status == FamilyStore.Status.SaveFailed) {
