@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -111,6 +112,7 @@ fun AppHeader() {
         Column(Modifier.fillMaxWidth()) {
             Box(
                 Modifier.fillMaxWidth().background(bg)
+                    .clipToBounds() // آخر صف من النجوم أطول من الترويسة، وبدون القص ينزل فوق المحتوى
                     .drawBehind {
                         val t = 44.dp.toPx()
                         var y = 0f

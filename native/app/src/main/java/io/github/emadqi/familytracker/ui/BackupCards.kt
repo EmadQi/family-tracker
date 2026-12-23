@@ -1,6 +1,5 @@
 package io.github.emadqi.familytracker.ui
 
-import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -68,25 +67,22 @@ fun BackupStatusCard(days: Int?, remind: Boolean, onRemind: (Boolean) -> Unit) {
     }
 }
 
-/** حجم الخط (فوق حجم خط النظام): للكبار. */
-/** الخصوصية: إخفاء المحتوى في «التطبيقات الأخيرة» (مقفول افتراضيًا). */
+/** الخصوصية: زر واحد يخفي المحتوى في «التطبيقات الأخيرة» ويمنع تصوير الشاشة معًا (مقفول افتراضيًا). */
 @Composable
-fun PrivacyCard(hide: Boolean, blocksScreenshots: Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU, onHide: (Boolean) -> Unit) {
+fun PrivacyCard(hide: Boolean, onHide: (Boolean) -> Unit) {
     PlainCard("privacy-card") {
         Row(
             Modifier.fillMaxWidth().toggleable(hide, role = Role.Switch) { onHide(it) }.testTag("hide-recents"),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text("إخفاء المحتوى في التطبيقات الأخيرة", modifier = Modifier.weight(1f))
+            Text("إخفاء المحتوى ومنع تصوير الشاشة", modifier = Modifier.weight(1f))
             Switch(checked = hide, onCheckedChange = null)
         }
-        Hint(
-            if (blocksScreenshots) "لا تظهر بيانات العائلة عند التنقل بين التطبيقات. في هذا الجوال يمنع تشغيله تصوير الشاشة داخل التطبيق أيضًا."
-            else "لا تظهر بيانات العائلة عند التنقل بين التطبيقات. تصوير الشاشة يبقى مسموحًا."
-        )
+        Hint("عند التشغيل: لا تظهر بيانات العائلة في التطبيقات الأخيرة، ولا يمكن تصوير الشاشة. وعند الإيقاف: كلاهما مسموح.")
     }
 }
 
+/** حجم الخط (فوق حجم خط النظام): للكبار. */
 @Composable
 fun FontScaleCard(pct: Int, onPick: (Int) -> Unit) {
     PlainCard("font-card") {

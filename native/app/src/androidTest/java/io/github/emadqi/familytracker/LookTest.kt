@@ -1,5 +1,18 @@
 package io.github.emadqi.familytracker
 
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toPixelMap
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.captureToImage
+import io.github.emadqi.familytracker.ui.AppHeader
+import io.github.emadqi.familytracker.ui.FamilyTheme
+import io.github.emadqi.familytracker.ui.Look
+import org.junit.Assert.assertTrue
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
@@ -53,5 +66,25 @@ class LookTest {
         ui.onNodeWithTag("look-grouped").assertIsSelected()
         assertEquals("grouped", TestFiles.app.getSharedPreferences("settings", 0).getString("look", null))
         tabs()
+    }
+
+    /** نقش ترويسة الرملي يبقى داخلها: ما تحتها يبقى بلون المحتوى تمامًا (كان ينزل فوق الشاشة عند التمرير). */
+    @Test fun sandHeaderPatternStaysInsideHeader() {
+        open()
+        scenario!!.onActivity { a ->
+            a.setContent {
+                FamilyTheme(dark = false, look = Look.Sand) {
+                    Box(Modifier.fillMaxSize().background(Color.White).testTag("header-page")) {
+                        Box(Modifier.testTag("header-box")) { AppHeader() }
+                    }
+                }
+            }
+        }
+        ui.waitUntilAtLeastOneExists(hasTestTag("header-box"), 10_000)
+        val bottom = ui.onNodeWithTag("header-box").fetchSemanticsNode().size.height
+        val px = ui.onNodeWithTag("header-page").captureToImage().toPixelMap()
+        assertTrue("الترويسة ظاهرة", px[2, bottom / 2] != Color.White)
+        for (y in bottom + 1 until minOf(px.height, bottom + 150)) for (x in 0 until px.width)
+            assertEquals("نقش تحت الترويسة عند $x,$y", Color.White, px[x, y])
     }
 }

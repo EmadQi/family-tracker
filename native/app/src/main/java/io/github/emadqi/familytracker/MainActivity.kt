@@ -3,7 +3,6 @@ package io.github.emadqi.familytracker
 import android.content.Context
 import android.content.Intent
 import android.content.res.Configuration
-import android.os.Build
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -47,12 +46,11 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * إخفاء المحتوى في «التطبيقات الأخيرة». أندرويد 13 وأحدث: يخفيه هناك بس، والتصوير يبقى مسموح.
-     * الأقدم ما فيه إلا FLAG_SECURE، وهو يمنع التصوير كذلك (والإعدادات توضّح هذا للمستخدم).
+     * زر الخصوصية يشمل الأمرين معًا على كل نسخ أندرويد (طلب عماد 22 ديسمبر):
+     * مشغّل = المحتوى مخفي في «التطبيقات الأخيرة» وتصوير الشاشة ممنوع. مقفل = كلاهما مسموح.
      */
-    private fun applyPrivacy(hide: Boolean) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(!hide)
-        else if (hide) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    private fun applyPrivacy(on: Boolean) {
+        if (on) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 
