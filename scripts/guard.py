@@ -12,12 +12,15 @@ import xml.parsers.expat
 # ---- إعدادات سجل العائلة ----
 APP_ID = "io.github.emadqi.familytracker"
 # كل صلاحية جديدة تحتاج موافقة عماد أولًا، ثم تُضاف هنا
-PERMISSIONS = {"POST_NOTIFICATIONS", "RECEIVE_BOOT_COMPLETED", "USE_EXACT_ALARM", "SCHEDULE_EXACT_ALARM"}
+# INTERNET: لإرسال التعليق فقط (عماد، 23 ديسمبر 2026)، والاتصال مسموح في ملف NETWORK_FILE وحده
+PERMISSIONS = {"INTERNET", "POST_NOTIFICATIONS", "RECEIVE_BOOT_COMPLETED", "USE_EXACT_ALARM", "SCHEDULE_EXACT_ALARM"}
 MANIFEST = "native/app/src/main/AndroidManifest.xml"
 GRADLE = "native/app/build.gradle.kts"
 MAIN = "native/app/src/main/"
 # هنا الرموز بيانات محفوظة في ملفات المستخدمين (خيارات الأقسام)، والواجهة تخفيها أو تبدلها بصور. لا تُضف ملفات الشاشات
-EMOJI_DATA = ("data/Codec.kt", "data/Demo.kt", "ui/HobbyIcons.kt")
+# وFeedback.kt فيه خيارات نموذج التعليقات كما هي مكتوبة في النموذج، ولا تظهر في الشاشة
+EMOJI_DATA = ("data/Codec.kt", "data/Demo.kt", "data/Feedback.kt", "ui/HobbyIcons.kt")
+NETWORK_FILE = MAIN + "java/io/github/emadqi/familytracker/data/Feedback.kt"
 # قيم وهمية معلنة وليست أسرارًا: كلمة اختبار في مهارة gradle-run الجاهزة. القيمة وحدها مستثناة، لا ملفها
 KNOWN_VALUES = {"secret-canary-274"}
 # قرار عماد (23 ديسمبر 2026): هذه الملفات الـ21 من خط ثمانية تبقى في المستودع العام. أي ملف خط غيرها يحتاج قرارًا جديدًا
@@ -32,6 +35,7 @@ SECRETS = {
 }
 ASSIGNED = re.compile(r"""(?i)[\w.-]*(?:password|passwd|secret|api_?key|access_?token|auth_?token)["']?\s*[:=]\s*["']([^"'$\s{}]{6,})["']""")
 TRACKERS = re.compile(r"(?i)firebase|crashlytics|google-services|play-services-(?:ads|analytics|measurement)|sentry|appsflyer|mixpanel|amplitude|bugsnag|facebook-(?:core|android-sdk)")
+NETWORK = re.compile(r"\bjava\.net\.|\bjavax\.net\.|\bandroid\.net\.(?!Uri\b)|URLConnection|\bSocket\(|\bDownloadManager\b|\bokhttp|\bretrofit|\bio\.ktor\b|\bvolley\b")
 WEB = re.compile(r"\bandroid\.webkit\b|\bWebView\b")
 # ✓ علامة نصية متفق عليها («تم الحفظ ✓») وليست رمزًا تعبيريًا
 EMOJI = re.compile("[\U0001F300-\U0001FAFF\u2600-\u26FF\u2705\u274C\u2764\u2B50]")
@@ -76,6 +80,8 @@ def main():
                 err(f, "كلمة سر أو مفتاح مكتوب في الملف", n)
             if f.startswith("native/") and low.endswith((".kt", ".kts", ".toml", ".gradle")) and TRACKERS.search(line):
                 err(f, "مكتبة تتبع أو إعلانات أو تقارير أعطال", n)
+            if f != NETWORK_FILE and (app_file or f == GRADLE) and NETWORK.search(line):
+                err(f, "اتصال بالإنترنت خارج إرسال التعليق", n)
             if app_file and WEB.search(line):
                 err(f, "صفحة ويب داخل التطبيق الأصلي", n)
             if app_file and not f.endswith(EMOJI_DATA) and EMOJI.search(line):

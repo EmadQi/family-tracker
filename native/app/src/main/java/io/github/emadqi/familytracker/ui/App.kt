@@ -347,7 +347,7 @@ fun FamilyApp(store: FamilyStore, space: String = Family.MINE, theme: String = "
                             val hideRecents by Family.hideRecents.collectAsState()
                             PrivacyCard(hideRecents) { Family.setHideRecents(context, it) }
                             GroupTitle("الملاحظات")
-                            FeedbackCard { if (!openFeedback(context, version)) say("تعذّر فتح النموذج") }
+                            FeedbackCard(version)
                         },
                         onAdd = { name -> save { store.addMember(name).also { if (it) scope.launch { snack.showSnackbar("تمت إضافة ${name.trim()} ✓") } } } },
                         onRename = { id, name -> save { store.renameMember(id, name) } },

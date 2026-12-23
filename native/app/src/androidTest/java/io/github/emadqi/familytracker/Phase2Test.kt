@@ -20,6 +20,10 @@ import io.github.emadqi.familytracker.data.FAMILY
 import io.github.emadqi.familytracker.data.FamilyData
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.JsonPrimitive
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertTextContains
+import androidx.compose.ui.test.performTextInput
+import io.github.emadqi.familytracker.data.Feedback
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -144,10 +148,35 @@ class Phase2Test {
         until(what = "الشريط الأحمر ما اختفى") { ui.onAllNodes(hasTestTag("savebar")).fetchSemanticsNodes().isEmpty() }
     }
 
-    @Test fun feedbackLinkHasNoFamilyData() {
-        val url = io.github.emadqi.familytracker.ui.feedbackUrl("الإعدادات", "0.15.1")
-        assertTrue(url.startsWith("https://docs.google.com/forms/"))
-        assertTrue(url.contains("entry.919540342=0.15.1"))
-        assertFalse(url.contains("عماد"))
+    @Test fun feedbackIsSentFromInsideTheApp() {
+        seedMine()
+        val real = Feedback.send
+        val got = java.util.concurrent.CopyOnWriteArrayList<Triple<String, String, String>>()
+        var works = false
+        Feedback.send = { t, x, v -> got += Triple(t, x, v); works } // لا يصل شيء إلى النموذج الحقيقي
+        try {
+            open()
+            ui.onNodeWithTag("tab-settings").performClick()
+            tag("feedback-send").assertIsNotEnabled()
+            tag("feedback-type-اقتراح").performClick()
+            tag("feedback-text").performTextInput("الخط صغير")
+            tag("feedback-send").performClick()
+            waitTag("feedback-failed")
+            tag("feedback-text").assertTextContains("الخط صغير")
+            // النص يبقى بعد الانتقال إلى تبويب آخر
+            ui.onNodeWithTag("tab-today").performClick()
+            ui.onNodeWithTag("tab-settings").performClick()
+            waitTag("feedback-text")
+            tag("feedback-text").assertTextContains("الخط صغير")
+            works = true
+            tag("feedback-send").performClick()
+            waitTag("feedback-sent")
+            tag("feedback-send").assertIsNotEnabled()
+            val version = TestFiles.app.packageManager.getPackageInfo(TestFiles.app.packageName, 0).versionName!!
+            assertEquals(List(2) { Triple("اقتراح", "الخط صغير", version) }, got.toList())
+            assertTrue("انفتح تطبيق آخر", Intents.getIntents().none { it.action == Intent.ACTION_VIEW })
+        } finally {
+            Feedback.send = real
+        }
     }
 }

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- ما فيه صلاحية إنترنت: التطبيق ما يتصل بأي سيرفر، وبيانات العائلة والصحة ما تطلع من الجوال -->
+<!-- الإنترنت لإرسال تعليق المستخدم فقط، عند ضغط «إرسال» (data/Feedback.kt). بيانات العائلة والصحة لا تخرج من الجوال -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- allowBackup=false و data_extraction_rules: لا نسخ لحساب Google ولا نقل تلقائي لجوال جديد. النقل بملف التصدير -->
     <application
@@ -57,6 +57,7 @@
 
     <!-- تذكير تعبئة اليوم: إذن التنبيهات (أندرويد 13+ يسأل المستخدم)، والرجوع بعد تشغيل الجوال،
          ومنبّه دقيق في وقته (USE_EXACT_ALARM مسموح لحاله من أندرويد 13، وقبله SCHEDULE_EXACT_ALARM) -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />

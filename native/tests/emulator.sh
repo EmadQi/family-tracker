@@ -18,11 +18,10 @@ step "تثبيت التطبيق والاختبارات"
 adb install -r -g "$DIR/family-tracker-debug.apk"
 adb install -r -g "$DIR/family-tracker-tests.apk"
 
-step "الخصوصية: بدون إنترنت، وبدون نسخ احتياطي لـ Google"
+step "الخصوصية: بدون نسخ احتياطي لـ Google (الصلاحيات تُفحص في scripts/check.sh)"
 adb shell dumpsys package $PKG > "$OUT/package.txt"
-grep -q "android.permission.INTERNET" "$OUT/package.txt" && fail "التطبيق يطلب صلاحية الإنترنت"
 grep -E "^\s+(pkgFlags|flags)=" "$OUT/package.txt" | grep -q "ALLOW_BACKUP" && fail "النسخ الاحتياطي مفتوح"
-echo "✓ ما فيه INTERNET ولا ALLOW_BACKUP"
+echo "✓ ما فيه ALLOW_BACKUP"
 
 instrument() { # يشغّل اختبارات ويتأكد إنها نجحت
   local name=$1 log="$OUT/instrument-$1.txt"; shift

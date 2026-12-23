@@ -1,8 +1,5 @@
 package io.github.emadqi.familytracker.ui
 
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -115,25 +112,6 @@ fun LookCard(look: String, onLook: (String) -> Unit) {
         }
     }
 }
-
-private const val FORM = "https://docs.google.com/forms/d/e/1FAIpQLSdvOKFbNUWjHcQXXaq5EDgVQpU_YyMqjJhCyNOdOpZ43vLfqQ/viewform?usp=pp_url"
-
-/** رابط نموذج الملاحظات: فيه اسم الصفحة ورقم النسخة بس، ولا شيء من بيانات العائلة. */
-fun feedbackUrl(page: String, version: String): String =
-    "$FORM&entry.1448504037=${Uri.encode(page)}&entry.919540342=${Uri.encode(version)}"
-
-@Composable
-fun FeedbackCard(onOpen: () -> Unit) {
-    PlainCard("feedback-card") {
-        Title("رأيك في سجل العائلة")
-        Hint("لا يُرسل معه أي شيء من بيانات عائلتك، فقط اسم الصفحة ورقم النسخة.")
-        OutlinedButton(onClick = onOpen, modifier = Modifier.fillMaxWidth().testTag("feedback")) { Text("راسل المبرمج") }
-    }
-}
-
-fun openFeedback(c: Context, version: String): Boolean = try {
-    c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(feedbackUrl("الإعدادات", version))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); true
-} catch (e: Exception) { false }
 
 /** النسخة التلقائية قبل «استبدال الكل»: تقدر ترجع لها أو تحذفها. */
 @Composable

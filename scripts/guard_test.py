@@ -9,7 +9,7 @@ import tempfile
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 MAIN = "native/app/src/main/"
 M, G, K = MAIN + "AndroidManifest.xml", "native/app/build.gradle.kts", MAIN + "java/io/github/emadqi/familytracker/ui/Planted.kt"
-PERM = '<uses-permission android:name="android.permission.INTERNET" />'
+PERM = '<uses-permission android:name="android.permission.CAMERA" />'
 
 
 def swap(f, a, b):
@@ -47,7 +47,7 @@ def nothing(d):
 CASES = [
     ("سليم", nothing, {}, None),
     ("سليم في مستودع خاص", nothing, {"REPO_PRIVATE": "true"}, None),
-    ("صلاحية الإنترنت", swap(M, "<application", PERM + "\n<application"), {}, "صلاحية لم يوافق عليها"),
+    ("صلاحية جديدة", swap(M, "<application", PERM + "\n<application"), {}, "صلاحية لم يوافق عليها"),
     ("صلاحية في نسخة الاختبار", add("native/app/src/debug/AndroidManifest.xml", f'<manifest xmlns:android="http://schemas.android.com/apk/res/android">{PERM}</manifest>'), {}, "صلاحية لم يوافق عليها"),
     ("كلمة سر", add(K, 'val pass' + 'word = "Planted' + '12345"\n'), {}, "كلمة سر أو مفتاح"),
     ("مفتاح خدمة", add("docs/notes.md", "gh" + "p_" + "a1B2" * 9), {}, "مفتاح خدمة"),
@@ -58,6 +58,8 @@ CASES = [
     ("ملف خط ثمانية جديد", forced("native/fonts/thmanyah/thmanyahsans-New.otf"), {"REPO_PRIVATE": "false"}, "خط ثمانية"),
     ("حالة مستودع مجهولة", forced("native/fonts/thmanyah/thmanyahsans-New.otf"), {"GUARD_NEEDS_REPO_STATE": "1"}, "لم تُعرف حالة المستودع"),
     ("مكتبة تتبع", swap(G, "dependencies {", 'dependencies {\n    implementation("com.google.fire' + 'base:x:1")'), {}, "مكتبة تتبع"),
+    ("اتصال خارج إرسال التعليق", add(K, "val a = java.net.URL(b).openConnection()\n"), {}, "اتصال بالإنترنت"),
+    ("مكتبة اتصال", swap(G, "dependencies {", 'dependencies {\n    implementation("com.squareup.okhttp3:okhttp:5.0.0")'), {}, "اتصال بالإنترنت"),
     ("صفحة ويب", add(K, "import android.web" + "kit.WebView\n"), {}, "صفحة ويب"),
     ("ملف ويب", add(MAIN + "assets/index.html", "<p>x</p>"), {}, "ملف ويب"),
     ("رمز تعبيري", add(K, 'val a = "' + chr(0x1F381) + '"\n'), {}, "رمز تعبيري"),
