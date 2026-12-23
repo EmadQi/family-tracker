@@ -17,8 +17,8 @@ for f in glob.glob("native/app/src/**/*.xml", recursive=True):
 sys.exit(bad)
 PY
 
-echo "== No early return inside composables"
-python3 scripts/check-composables.py || { echo "use if/else instead of return (see CLAUDE.md)"; exit 1; }
+echo "== Known mistakes (scripts/guard.py)"
+python3 scripts/guard.py
 
 echo "== No keys or APKs tracked in git"
 if git ls-files | grep -E '\.(p12|jks|keystore|apk)$'; then echo "key or APK file is tracked"; exit 1; fi

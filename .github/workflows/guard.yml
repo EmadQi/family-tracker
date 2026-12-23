@@ -1,0 +1,21 @@
+# فحص سريع مع كل رفع: يكشف الأخطاء المعروفة (scripts/guard.py) دون بناء التطبيق، ثم يجرّب نفسه بأخطاء مقصودة.
+# منفصل عن native.yml: مشكلة قائمة هنا تظهر بالأحمر، ولا توقف بناء نسخة التجربة.
+name: الفحص الآلي
+on: [push, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  guard:
+    name: الأخطاء المعروفة
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: فحص الملفات
+        env:
+          REPO_PRIVATE: ${{ github.event.repository.private }}
+          GUARD_NEEDS_REPO_STATE: "1"
+        run: python3 scripts/guard.py
+      - name: تجربة الفحص بأخطاء مقصودة
+        if: always()
+        run: python3 scripts/guard_test.py
