@@ -164,7 +164,7 @@ class Phase2Test {
             waitTag("feedback-failed")
             tag("feedback-text").assertTextContains("الخط صغير")
             // النص يبقى بعد الانتقال إلى تبويب آخر
-            ui.onNodeWithTag("tab-today").performClick()
+            ui.onNodeWithTag("tab-entry").performClick()
             ui.onNodeWithTag("tab-settings").performClick()
             waitTag("feedback-text")
             tag("feedback-text").assertTextContains("الخط صغير")

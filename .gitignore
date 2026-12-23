@@ -12,3 +12,4 @@ test-output/
 
 # graphify (rebuilt locally with: graphify update .)
 graphify-out/
+__pycache__/
