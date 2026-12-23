@@ -20,6 +20,9 @@ MAIN = "native/app/src/main/"
 EMOJI_DATA = ("data/Codec.kt", "data/Demo.kt", "ui/HobbyIcons.kt")
 # قيم وهمية معلنة وليست أسرارًا: كلمة اختبار في مهارة gradle-run الجاهزة. القيمة وحدها مستثناة، لا ملفها
 KNOWN_VALUES = {"secret-canary-274"}
+# قرار عماد (23 ديسمبر 2026): هذه الملفات الـ21 من خط ثمانية تبقى في المستودع العام. أي ملف خط غيرها يحتاج قرارًا جديدًا
+APPROVED_FONTS = {f"native/fonts/thmanyah/thmanyah{k}-{w}.otf" for k in ("sans", "serifdisplay", "seriftext") for w in ("Light", "Regular", "Medium", "Bold", "Black")} | {
+    f"{MAIN}res/font/thmanyah_{n}.otf" for n in ("sans_regular", "sans_medium", "sans_bold", "sans_black", "display_bold", "display_black")}
 
 A = "{http://schemas.android.com/apk/res/android}"
 TOOLS = "{http://schemas.android.com/tools}"
@@ -119,10 +122,10 @@ def main():
             bad.append(f"{line} ← خروج من منتصف دالة شاشة (خلل الإغلاق)")
 
     # خط ثمانية في مستودع عام. حالة المستودع تأتي من GitHub عند الرفع
-    fonts = [f for f in files if "thmanyah" in f.lower() and f.lower().endswith((".otf", ".ttf", ".woff", ".woff2"))]
+    fonts = [f for f in files if f not in APPROVED_FONTS and "thmanyah" in f.lower() and f.lower().endswith((".otf", ".ttf", ".woff", ".woff2"))]
     private = os.environ.get("REPO_PRIVATE", "")
     if fonts and private == "false":
-        err(fonts[0], f"خط ثمانية في مستودع عام ({len(fonts)} ملفًا)")
+        err(fonts[0], f"خط ثمانية في مستودع عام دون قرار من عماد ({len(fonts)} ملفًا)")
     if fonts and private not in ("true", "false"):
         if os.environ.get("GUARD_NEEDS_REPO_STATE"):
             err(fonts[0], "لم تُعرف حالة المستودع: خاص أم عام")
