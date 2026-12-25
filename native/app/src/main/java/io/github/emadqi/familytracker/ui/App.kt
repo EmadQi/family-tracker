@@ -9,8 +9,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -224,7 +226,8 @@ fun FamilyApp(store: FamilyStore, space: String = Family.MINE, theme: String = "
             containerColor = MaterialTheme.colorScheme.background,
         ) { pad ->
             Column(
-                Modifier.fillMaxSize().padding(pad).verticalScroll(androidx.compose.runtime.key(tab, date) { rememberScrollState() }).padding(16.dp),
+                // imePadding: الحقل الذي يُكتب فيه يبقى فوق لوحة المفاتيح
+                Modifier.fillMaxSize().padding(pad).consumeWindowInsets(pad).imePadding().verticalScroll(androidx.compose.runtime.key(tab, date) { rememberScrollState() }).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 if (space == Family.DEMO) DemoBanner { Family.setSpace(context, Family.MINE) }

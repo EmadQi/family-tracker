@@ -3,6 +3,7 @@ package io.github.emadqi.familytracker
 import android.content.Intent
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -10,9 +11,14 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.core.view.WindowCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import io.github.emadqi.familytracker.data.FAMILY
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -70,6 +76,48 @@ class FixesTest {
         until("الملاحظة ما انحفظت") { Family.store(app).readAll()!!.entries.isNotEmpty() }
         Thread.sleep(1500)
         assertEquals(listOf(LocalDate.now().toString()), Family.store(app).readAll()!!.entries.filter { it.itemId == "eventNote" }.map { it.date })
+    }
+
+    /** ملاحظات تجربة 25 ديسمبر: الحقل السفلي وسطره الأحمر يبقيان فوق لوحة المفاتيح. */
+    @Test fun fieldStaysAboveKeyboard() {
+        open()
+        ui.waitUntilAtLeastOneExists(hasTestTag("field-airTemp-input"), 10_000)
+        ui.onNodeWithTag("field-airTemp-input").performScrollTo().performClick()
+        ui.onNodeWithTag("field-airTemp-input").performTextInput("999")
+        var keyboardTop = 0
+        until("لوحة المفاتيح لم تظهر") {
+            scenario!!.onActivity { a ->
+                val root = a.window.decorView
+                val ime = ViewCompat.getRootWindowInsets(root)?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0
+                keyboardTop = if (ime > 0) root.height - ime else 0
+            }
+            keyboardTop > 0
+        }
+        until("الحقل تحت لوحة المفاتيح") {
+            ui.onNodeWithTag("field-airTemp-input").fetchSemanticsNode().let { it.positionInWindow.y + it.size.height } <= keyboardTop
+        }
+    }
+
+    /** السهم على الحافة نفسها قبل الاختيار وبعده، و«ويكيند» تظهر «عطلة نهاية الأسبوع» والمحفوظ كما كان. */
+    @Test fun arrowStaysAlignedAndWeekendIsRenamedOnScreenOnly() {
+        val me = Family.store(app).readAll()!!.members.single().id
+        val day = LocalDate.now().toString()
+        open()
+        fun left(id: String) = ui.onNodeWithTag("field-$id-arrow", useUnmergedTree = true).fetchSemanticsNode().positionInRoot.x
+        ui.waitUntilAtLeastOneExists(hasTestTag("field-familyEvent-row"), 10_000)
+        val edge = left("familyEvent")
+        val old = "🛋️ ويكيند"
+        runBlocking {
+            assertTrue(Family.store(app).setEntry(me, day, "dayType", JsonPrimitive(old)))
+            assertTrue(Family.store(app).setEntry(FAMILY, day, "familyEvent", JsonArray(listOf("🏠 زيارة الأهل", "👥 استقبال ضيوف", "🎡 ملاهي وترفيه", "🎂 عيد ميلاد").map(::JsonPrimitive))))
+            assertTrue(Family.store(app).setEntry(FAMILY, day, "weather", JsonPrimitive("☀️ مشمس")))
+        }
+        ui.waitUntilAtLeastOneExists(hasText("مشمس"), 10_000)
+        assertEquals(edge, left("familyEvent"), 1f)
+        assertEquals(edge, left("weather"), 1f)
+        ui.waitUntilAtLeastOneExists(hasText("عطلة نهاية الأسبوع"), 10_000)
+        assertEquals(edge, left("dayType"), 1f)
+        assertEquals(JsonPrimitive(old), Family.store(app).readAll()!!.entries.single { it.itemId == "dayType" }.value)
     }
 
     /** غيّر الاسم وانتقل لتبويب ثاني بدون «تم»: الاسم ينحفظ. */

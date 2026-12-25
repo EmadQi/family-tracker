@@ -6,10 +6,17 @@ private fun isEmoji(cp: Int): Boolean =
         cp == 0xFE0F || cp == 0x200D || cp == 0x20E3 || cp == 0x21A9
 
 /**
+ * خيارات تظهر باسم أوضح من المحفوظ (عماد، 25 ديسمبر). المحفوظ لا يتغيّر، فتبقى السجلات والملفات القديمة سليمة
+ * ولا ينقسم الخيار إلى اثنين في الملخص.
+ */
+private val SHOWN_AS = mapOf(io.github.emadqi.familytracker.data.Codec.WEEKEND to "عطلة نهاية الأسبوع")
+
+/**
  * يشيل الإيموجي من نص يظهر على الشاشة (قرار عماد 19 ديسمبر: الإيموجي مخفية إلا في الهوايات).
  * البيانات المحفوظة ما تتغيّر: الشيل للعرض بس.
  */
 fun plain(s: String): String {
+    SHOWN_AS[s]?.let { return it }
     val sb = StringBuilder(s.length)
     var i = 0
     while (i < s.length) {

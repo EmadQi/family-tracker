@@ -111,8 +111,8 @@ private val shortFormat = DateTimeFormatter.ofPattern("d MMMM", AR)
 fun showMonth(ym: String): String = LocalDate.parse("$ym-01").format(monthFormat)
 private fun showShort(iso: String) = LocalDate.parse(iso).format(shortFormat)
 
-/** 1 يوم، 2 يومين، 3–10 أيام، 11+ يوم (daysWord في النسخة القديمة). */
-fun daysWord(n: Int) = when { n == 1 -> "يوم"; n == 2 -> "يومين"; n in 3..10 -> "$n أيام"; else -> "$n يوم" }
+/** يوم، يومين، 3–10 أيام، 11–99 يومًا، 100 يوم. الحكم لآخر رقمين: 103 أيام، 167 يومًا. */
+fun daysWord(n: Int) = when { n == 1 -> "يوم"; n == 2 -> "يومين"; n % 100 in 3..10 -> "$n أيام"; n % 100 >= 11 -> "$n يومًا"; else -> "$n يوم" }
 /** دقائق إلى ساعات:دقائق (450 => 7:30) */
 private fun digital(min: Double): String { val m = min.roundToInt(); return "${m / 60}:${(m % 60).toString().padStart(2, '0')}" }
 private fun clockOf(min: Int) = "${(min / 60 % 24).toString().padStart(2, '0')}:${(min % 60).toString().padStart(2, '0')}"
@@ -356,7 +356,7 @@ private fun IllnessSummary(d: FamilyData, u: SumUi, onUi: (SumUi.() -> SumUi) ->
                         Box(Modifier.fillMaxWidth(c.sickDays.toFloat() / max).fillMaxHeight().background(colorOf(d, c.member.id)))
                     }
                 }
-                Hint("${c.sickDays} يوم · ${c.periods} حالة${if (c.longest > 0) " · أطولها ${c.longest}" else ""}")
+                Hint("${daysWord(c.sickDays)} · ${c.periods} حالة${if (c.longest > 0) " · أطولها ${c.longest}" else ""}")
             }
         }
     }

@@ -136,15 +136,17 @@ private fun ChoiceRow(item: Item, value: JsonElement?, onAddOption: () -> Unit, 
     Row(Modifier.fillMaxWidth().clickable { open = true }.padding(vertical = 4.dp).testTag("$tag-row"),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Label(item)
-        Spacer(Modifier.weight(1f))
-        if (chosen.isEmpty()) Text("اختر", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        else if (item.id == "hobbies") {
-            chosen.take(3).forEach { o -> HobbyLabel(o, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("$tag-chosen")) }
-            if (chosen.size > 3) Text("+${chosen.size - 3}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        } else Text(chosen.joinToString("، ") { plain(it) }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).testTag("$tag-chosen"))
+        // القيمة تأخذ الباقي كله، فيبقى السهم على الحافة مهما كان طولها
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+            if (chosen.isEmpty()) Text("اختر", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            else if (item.id == "hobbies") {
+                chosen.take(3).forEach { o -> HobbyLabel(o, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("$tag-chosen")) }
+                if (chosen.size > 3) Text("+${chosen.size - 3}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else Text(chosen.joinToString("، ") { plain(it) }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.testTag("$tag-chosen"))
+        }
         androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(io.github.emadqi.familytracker.R.drawable.ic_chevron_left), contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            modifier = Modifier.testTag("$tag-arrow"), tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     if (open) {
         ModalBottomSheet(onDismissRequest = { open = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
