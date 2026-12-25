@@ -146,6 +146,7 @@ class SelfCheckTest {
 
     private fun screens(name: String) {
         waitTag("demo-banner")
+        waitTag("week-strip") // بعد انتهاء «جارٍ التحميل»
         shot("$name-1-today")
         tag("section-health")
         shot("$name-2-health")

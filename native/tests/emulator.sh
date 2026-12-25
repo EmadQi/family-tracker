@@ -42,7 +42,11 @@ instrument all -e notClass $PKG.KillTest,$PKG.ReminderUpdate,$PKG.SelfCheckTest
 
 step "الفحص الذاتي: استخدام التطبيق كمستخدم جديد، ومدخلات خاطئة، وصور الشاشات"
 adb shell "run-as $PKG rm -rf files/selfcheck"
+# نافذة «لا يستجيب» لتطبيقات المحاكي نفسه (مثل الشاشة الرئيسية) تغطي الصور. انهيار تطبيقنا يُفشل الاختبار بدونها.
+adb shell settings put global hide_error_dialogs 1
+adb shell am force-stop com.google.android.apps.nexuslauncher || true
 instrument selfcheck -e class $PKG.SelfCheckTest
+adb shell settings put global hide_error_dialogs 0
 adb exec-out run-as $PKG tar -cf - -C files selfcheck | tar -xf - -C "$OUT"
 shots=$(find "$OUT/selfcheck" -name '*.png' -size +10k | wc -l)
 [ "$shots" = 40 ] || fail "صور الفحص الذاتي ناقصة: $shots من 40"
