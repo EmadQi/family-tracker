@@ -38,8 +38,11 @@ instrument() { # يشغّل اختبارات ويتأكد إنها نجحت
   fi
 }
 
+step "إغلاق الشاشة 40 مرة بمحرّك الجوال الحقيقي (RealCloseTest)"
+instrument close -e class $PKG.RealCloseTest
+
 step "اختبارات الحفظ والاستيراد وشاشة اليوم والمرحلة 2 والتذكير والملخص (StoreTest و ImportScreenTest و EntryScreenTest و Phase2Test و ReminderTest و SummaryScreenTest و LookTest)"
-instrument all -e notClass $PKG.KillTest,$PKG.ReminderUpdate,$PKG.SelfCheckTest
+instrument all -e notClass $PKG.KillTest,$PKG.ReminderUpdate,$PKG.SelfCheckTest,$PKG.RealCloseTest
 
 step "الفحص الذاتي: استخدام التطبيق كمستخدم جديد، ومدخلات خاطئة، وصور الشاشات"
 adb shell "run-as $PKG rm -rf files/selfcheck"

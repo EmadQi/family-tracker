@@ -30,6 +30,14 @@ import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -195,6 +203,14 @@ private fun TypedText(saved: String, number: Boolean, onSave: (String) -> Unit, 
     fun flush() { job?.cancel(); if (dirty && check(text) == null) { save(text); dirty = false } }
     // لو تغيّرت القيمة المحفوظة من مكان ثاني (استيراد مثلًا) والحقل ما فيه كتابة جديدة
     LaunchedEffect(saved) { if (!dirty) text = saved }
+    // الحقل كله مع سطره الأحمر يبقى فوق لوحة المفاتيح: عند ظهورها، وعند ظهور السطر وهي مفتوحة
+    val view = remember { BringIntoViewRequester() }
+    var focused by remember { mutableStateOf(false) }
+    val ime = WindowInsets.ime
+    val density = LocalDensity.current
+    LaunchedEffect(focused, error != null) {
+        if (number && focused) snapshotFlow { ime.getBottom(density) }.collectLatest { withFrameNanos {}; view.bringIntoView() }
+    }
     val latest by rememberUpdatedState(text to dirty)
     DisposableEffect(Unit) { onDispose { if (latest.second && check(latest.first) == null) save(latest.first) } }
     OutlinedTextField(
@@ -213,7 +229,7 @@ private fun TypedText(saved: String, number: Boolean, onSave: (String) -> Unit, 
             keyboardType = if (number) KeyboardType.Decimal else KeyboardType.Text,
             imeAction = if (number) ImeAction.Done else ImeAction.Default,
         ),
-        modifier = modifier.onFocusChanged { if (!it.isFocused) flush() },
+        modifier = modifier.bringIntoViewRequester(view).onFocusChanged { focused = it.isFocused; if (!it.isFocused) flush() },
     )
 }
 

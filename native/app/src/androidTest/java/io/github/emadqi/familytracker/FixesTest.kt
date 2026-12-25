@@ -84,18 +84,35 @@ class FixesTest {
         ui.waitUntilAtLeastOneExists(hasTestTag("field-airTemp-input"), 10_000)
         ui.onNodeWithTag("field-airTemp-input").performScrollTo().performClick()
         ui.onNodeWithTag("field-airTemp-input").performTextInput("999")
+        aboveKeyboard("field-airTemp-input")
+        ui.waitUntilAtLeastOneExists(hasText("الرقم غير صحيح (من -10 إلى 55)"), 5_000)
+        aboveKeyboard("field-airTemp-input")
+    }
+
+    /** مربع التعليق في آخر الإعدادات. */
+    @Test fun feedbackStaysAboveKeyboard() {
+        open()
+        ui.onNodeWithTag("tab-settings").performClick()
+        ui.waitUntilAtLeastOneExists(hasTestTag("feedback-text"), 10_000)
+        ui.onNodeWithTag("feedback-text").performScrollTo().performClick()
+        aboveKeyboard("feedback-text")
+    }
+
+    private fun aboveKeyboard(tag: String) {
         var keyboardTop = 0
-        until("لوحة المفاتيح لم تظهر") {
+        var bottom = 0f
+        fun measure() {
             scenario!!.onActivity { a ->
                 val root = a.window.decorView
                 val ime = ViewCompat.getRootWindowInsets(root)?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0
                 keyboardTop = if (ime > 0) root.height - ime else 0
             }
-            keyboardTop > 0
+            bottom = ui.onNodeWithTag(tag).fetchSemanticsNode().let { it.positionInWindow.y + it.size.height }
         }
-        until("الحقل تحت لوحة المفاتيح") {
-            ui.onNodeWithTag("field-airTemp-input").fetchSemanticsNode().let { it.positionInWindow.y + it.size.height } <= keyboardTop
-        }
+        until("لوحة المفاتيح لم تظهر") { measure(); keyboardTop > 0 }
+        val end = System.currentTimeMillis() + 10_000
+        while (System.currentTimeMillis() < end) { ui.waitForIdle(); measure(); if (keyboardTop > 0 && bottom <= keyboardTop) return; Thread.sleep(200) }
+        throw AssertionError("$tag تحت لوحة المفاتيح: أسفله $bottom وأعلاها $keyboardTop")
     }
 
     /** السهم على الحافة نفسها قبل الاختيار وبعده، و«ويكيند» تظهر «عطلة نهاية الأسبوع» والمحفوظ كما كان. */
