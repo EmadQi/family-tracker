@@ -148,6 +148,18 @@ class Phase2Test {
         until(what = "الشريط الأحمر ما اختفى") { ui.onAllNodes(hasTestTag("savebar")).fetchSemanticsNodes().isEmpty() }
     }
 
+    /** لوحة المفاتيح ترتفع بحركة والشاشة تنكمش معها: ننتظر حتى يثبت الزر نصف ثانية، وإلا وقعت الضغطة خارجه. */
+    private fun settled(t: String) {
+        var last = -1f; var same = 0
+        val end = System.currentTimeMillis() + 10_000
+        while (same < 5 && System.currentTimeMillis() < end) {
+            val y = tag(t).fetchSemanticsNode().positionInWindow.y
+            same = if (y == last) same + 1 else 0
+            last = y; Thread.sleep(100)
+        }
+        assertTrue("الزر $t لم يثبت", same >= 5)
+    }
+
     @Test fun feedbackIsSentFromInsideTheApp() {
         seedMine()
         val real = Feedback.send
@@ -160,6 +172,7 @@ class Phase2Test {
             tag("feedback-send").assertIsNotEnabled()
             tag("feedback-type-اقتراح").performClick()
             tag("feedback-text").performTextInput("الخط صغير")
+            settled("feedback-send")
             tag("feedback-send").performClick()
             waitTag("feedback-failed")
             tag("feedback-text").assertTextContains("الخط صغير")
@@ -169,6 +182,7 @@ class Phase2Test {
             waitTag("feedback-text")
             tag("feedback-text").assertTextContains("الخط صغير")
             works = true
+            settled("feedback-send")
             tag("feedback-send").performClick()
             waitTag("feedback-sent")
             tag("feedback-send").assertIsNotEnabled()

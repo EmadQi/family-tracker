@@ -39,7 +39,7 @@ class RealCloseTest {
     }
 
     @Test fun closingNeverCrashesWithTheRealRecomposer() {
-        repeat(40) { round ->
+        repeat(120) { round ->
             TestFiles.wipe()
             scenario = ActivityScenario.launch(MainActivity::class.java)
             waitFor("ابدأ بإضافة نفسك")

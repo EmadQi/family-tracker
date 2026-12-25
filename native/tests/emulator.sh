@@ -38,7 +38,7 @@ instrument() { # يشغّل اختبارات ويتأكد إنها نجحت
   fi
 }
 
-step "إغلاق الشاشة 40 مرة بمحرّك الجوال الحقيقي (RealCloseTest)"
+step "إغلاق الشاشة 120 مرة بمحرّك الجوال الحقيقي (RealCloseTest)"
 instrument close -e class $PKG.RealCloseTest
 
 step "اختبارات الحفظ والاستيراد وشاشة اليوم والمرحلة 2 والتذكير والملخص (StoreTest و ImportScreenTest و EntryScreenTest و Phase2Test و ReminderTest و SummaryScreenTest و LookTest)"
