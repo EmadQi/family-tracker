@@ -26,7 +26,8 @@ echo "✓ ما فيه ALLOW_BACKUP"
 instrument() { # يشغّل اختبارات ويتأكد إنها نجحت
   local name=$1 log="$OUT/instrument-$1.txt"; shift
   adb logcat -c || true
-  adb shell am instrument -w -r "$@" $RUNNER | tee "$log" | grep -E "INSTRUMENTATION_STATUS: (test|stack)=|^OK|FAILURES|Tests run" || true
+  # حد زمني: اختبار عالق يفشل بعد 15 دقيقة بدل أن يبقى التشغيل ساعات، واسمه آخر اسم في السجل
+  timeout 900 adb shell am instrument -w -r "$@" $RUNNER | tee "$log" | grep --line-buffered -E "INSTRUMENTATION_STATUS: (test|stack)=|^OK|FAILURES|Tests run" || true
   if ! grep -q "^OK (" "$log"; then
     # كل خطأ كامل (أول سطور من مكانه) عشان نعرف السبب من سجل Actions
     awk '/INSTRUMENTATION_STATUS: stack=/{p=1;n=0} p{print substr($0,1,300); if(++n>25)p=0} /INSTRUMENTATION_STATUS_CODE/{p=0}' "$log" | grep -vE "^\s+at (androidx\.test|org\.junit)" | head -150
