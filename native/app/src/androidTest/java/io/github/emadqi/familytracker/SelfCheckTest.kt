@@ -32,7 +32,7 @@ import java.io.File
 import java.time.LocalDate
 
 /**
- * الفحص الذاتي قبل إرسال أي نسخة (docs/SELF-CHECK.md): نستخدم التطبيق كما يستخدمه الناس ونصوّر الشاشات.
+ * الفحص الذاتي قبل إرسال أي نسخة (قائمة الفحص محفوظة خارج المستودع): نستخدم التطبيق كما يستخدمه الناس ونصوّر الشاشات.
  * emulator.sh يشغّله وحده ويسحب الصور إلى test-output/selfcheck. التفاصيل الدقيقة لكل ميزة في بقية الاختبارات.
  */
 @OptIn(ExperimentalTestApi::class)
@@ -94,7 +94,7 @@ class SelfCheckTest {
         for (bad in listOf("999", "-50", "-")) {
             tag("field-airTemp-input").performTextClearance()
             tag("field-airTemp-input").performTextInput(bad)
-            ui.waitUntilAtLeastOneExists(hasTestTag("number-error"), 5_000)
+            ui.waitUntilAtLeastOneExists(hasText("الرقم غير صحيح (من -10 إلى 55)"), 5_000) // السطر الأحمر مدموج داخل الحقل، فنبحث عن نصه
             Thread.sleep(1_200) // الحفظ التلقائي بعد 0.8 ثانية
             assertEquals("حُفظ رقم خاطئ: $bad", null, disk("") { true }.value(FAMILY, "airTemp"))
         }

@@ -40,7 +40,7 @@ instrument() { # يشغّل اختبارات ويتأكد إنها نجحت
 step "اختبارات الحفظ والاستيراد وشاشة اليوم والمرحلة 2 والتذكير والملخص (StoreTest و ImportScreenTest و EntryScreenTest و Phase2Test و ReminderTest و SummaryScreenTest و LookTest)"
 instrument all -e notClass $PKG.KillTest,$PKG.ReminderUpdate,$PKG.SelfCheckTest
 
-step "الفحص الذاتي: استخدام التطبيق كمستخدم جديد، ومدخلات خاطئة، وصور الشاشات (docs/SELF-CHECK.md)"
+step "الفحص الذاتي: استخدام التطبيق كمستخدم جديد، ومدخلات خاطئة، وصور الشاشات"
 adb shell "run-as $PKG rm -rf files/selfcheck"
 instrument selfcheck -e class $PKG.SelfCheckTest
 adb exec-out run-as $PKG tar -cf - -C files selfcheck | tar -xf - -C "$OUT"
