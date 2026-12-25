@@ -117,9 +117,10 @@ def main():
         err(MANIFEST, "تعذّرت قراءة ملف التطبيق الرئيسي")
     if not os.path.isfile(GRADLE) or not re.search(rf'^\s*applicationId = "{re.escape(APP_ID)}"', read(GRADLE), re.M):
         err(GRADLE, "تغيّر معرّف التطبيق، فلن يُثبَّت التحديث فوق القديم")
-    first = read("CLAUDE.md").split("\n", 1)[0] if os.path.isfile("CLAUDE.md") else ""
-    if "كلّم عماد بعربية فصيحة" not in first:
-        err("CLAUDE.md", "السطر الأول يجب أن يذكّر بالكلام مع عماد بالعربية", 1)
+    # قرار عماد (25 ديسمبر 2026): ملاحظات العمل وملفات المبادئ تبقى خارج المستودع العام
+    private = subprocess.run(["git", "ls-files", "CLAUDE.md", "docs"], capture_output=True, text=True, encoding="utf-8").stdout.split()
+    for f in private:
+        err(f, "ملاحظات خاصة لا تُرفع إلى المستودع العام")
 
     # خلل الإغلاق: خروج من منتصف دالة شاشة
     r = subprocess.run([sys.executable, "scripts/check-composables.py"], capture_output=True, text=True, encoding="utf-8")

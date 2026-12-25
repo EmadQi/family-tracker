@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail on an early `return` in the body of a Unit @Composable function (it crashed Compose on dispose; see CLAUDE.md)."""
+"""Fail on an early `return` in the body of a Unit @Composable function (it crashed Compose on dispose)."""
 import re
 import sys
 from pathlib import Path
